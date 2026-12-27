@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; font-src blob: data:; connect-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="EPUBリーダー">
+<meta name="theme-color" content="#ffc91f">
+<title>EPUBリーダー</title>
+<meta name="claude:search" content="ブラウザだけで動く電子書籍ビューア。EPUBのほか、RAR・CBR・ZIP・CBZに入った画像(まんがなど)をそのまま本として読める。ファイルを選ぶと黄色い本だなに並び、縦書き・横書きのページめくり、目次、しおり、本文検索、文字サイズや背景色の切り替えができる。壊れたEPUBも、読める部分を拾って表示する。An EPUB reader and comic book (CBR / CBZ / RAR) viewer with vertical Japanese text, a bookshelf, bookmarks and search.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* 文庫本の本だな: 山吹の面 + 白 + 群青のアクセント。UIはすべてpx(remは本文の文字サイズ用) */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#18181b);--ink:light-dark(#1b1b1f,#ececef);--sub:light-dark(#5b5b63,#a9a9b2);--line:light-dark(#dcdce0,#3a3a41);--band:light-dark(#ffc91f,#e3ab00);--on:#1b1b1f;--key:light-dark(#2447d8,#9db1ff);--onkey:light-dark(#fff,#14141a);--min:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","Noto Serif CJK JP",serif;--got:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans JP","Noto Sans CJK JP",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--got);overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;cursor:pointer;border-radius:8px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1120px;margin:auto;padding-inline:max(5vw,16px)}
+#band{background:var(--band);color:var(--on);padding-block:20px 0}
+#band :focus-visible{outline-color:#1b1b1f}
+#top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#top h1{font-size:22px;line-height:1.2;margin:0}
+.open{background:var(--on);color:#fff;padding:0 20px;font-weight:600;white-space:nowrap}
+#now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(16px,5vw,64px);align-items:end;padding-top:clamp(24px,5vw,56px)}
+#now h2{font:600 clamp(28px,5.4vw,50px)/1.25 var(--min);margin:0 0 8px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#now p{margin:0 0 20px}
+#now .go{background:#2447d8;color:#fff;font-weight:600;padding:0 24px;margin-bottom:clamp(24px,5vw,56px)}
+#now .cover{width:clamp(120px,29vw,270px);margin-bottom:0;border-radius:3px 6px 0 0}
+.cover{display:block;position:relative;aspect-ratio:105/148;width:100%;overflow:hidden;border-radius:2px 5px 5px 2px;background:#ddd;box-shadow:0 1px 2px #0004,0 8px 18px #0003;padding:0}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover::after{content:"";position:absolute;inset:0 auto 0 0;width:6%;background:linear-gradient(90deg,#0003,#fff3 70%,#0000)}
+.cover b{position:absolute;inset:9% 14% 9% 16%;writing-mode:vertical-rl;font:600 clamp(15px,2.2vw,24px)/1.45 var(--min);color:#fff;text-align:start;overflow:hidden}
+#now .cover b{font-size:clamp(17px,3.4vw,32px)}
+</style>
+<main id="shelf">
+  <header id="band"><div class="wrap">
+    <div id="top"><h1>EPUBリーダー</h1><button class="open" id="pick">本を開く</button></div>
+    <div id="now"></div>
+  </div></header>
+
+  <style>
+  #lib{padding-block:32px 64px}
+  #lib>div:first-child{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-bottom:20px}
+  #lib h2{font-size:20px;margin:0}#lib .note{color:var(--sub);font-size:14px;margin:0}
+  #books{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:28px 20px;list-style:none;margin:0;padding:0}
+  #books .t{font-weight:600;line-height:1.4;margin:12px 0 2px;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  #books .a{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar{height:4px;background:var(--line);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;background:var(--key);border-radius:2px}
+  #books .f{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub)}
+  #books .del{font-size:13px;padding:0 4px;text-align:end}#books .del.sure{color:light-dark(#b3171d,#ff9c9c);font-weight:700}
+  #drop{position:fixed;inset:0;z-index:9;background:#ffc91fee;color:#1b1b1f;display:grid;place-items:center;font:600 28px var(--min);pointer-events:none}
+  </style>
+  <section id="lib" class="wrap">
+    <div><h2>本だな</h2><p class="note" id="where">EPUB・RAR・CBR・ZIP・CBZを読めます。本と読んだ位置は、この端末の中だけに保存されます。</p></div>
+    <ul id="books"></ul>
+  </section>
+</main>
+<input type="file" id="file" multiple hidden aria-label="本のファイルを選ぶ">
+<div id="drop" hidden>ここに置いて開く</div>
+
+<style>
+#reader{position:fixed;inset:0;background:var(--pbg);color:var(--pink);--pbg:#fff;--pink:#1b1b1f;--psub:#62626a;--pline:#dddde2;--pkey:#2447d8;color-scheme:light}
+#reader[data-t=paper]{--pbg:#efe6cf;--pink:#332a1c;--psub:#6d6047;--pline:#d3c6a6;--pkey:#1f45b8}
+#reader[data-t=night]{--pbg:#151517;--pink:#cfcfd4;--psub:#96969f;--pline:#37373e;--pkey:#9db1ff;color-scheme:dark}
+#reader :focus-visible{outline-color:var(--pkey)}
+#rt,#rb{position:absolute;inset-inline:0;display:flex;align-items:center;padding-inline:8px;transition:opacity .15s}
+#rt{top:0;height:52px;gap:2px}#rb{bottom:0;height:52px;gap:12px;padding-inline:20px;font-size:13px;color:var(--psub);font-variant-numeric:tabular-nums}
+#rt span{flex:1;text-align:center;font-size:14px;color:var(--psub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:4px}
+.quiet #rt,.quiet #rb{opacity:0;pointer-events:none}
+#rt button[aria-pressed=true] svg{fill:var(--pkey);stroke:var(--pkey)}
+#seek{flex:1;height:44px;accent-color:var(--pkey);margin:0}#seek.r{direction:rtl}
+#pct{min-width:3em;text-align:end}
+#stage{position:absolute;inset:52px 0;overflow:hidden;outline:none!important}
+#host{position:absolute}
+#back{background:var(--pkey);color:var(--pbg);padding:0 14px;font-weight:600;font-size:14px;white-space:nowrap;min-height:40px}#back:not([hidden])+#pg{display:none}
+#panel{position:absolute;inset:0 0 0 auto;width:min(380px,100%);background:var(--pbg);border-inline-start:1px solid var(--pline);display:flex;flex-direction:column;z-index:3;box-shadow:-8px 0 30px #0003}
+#panel>header{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px 20px;border-bottom:1px solid var(--pline)}#panel h2{font-size:18px;margin:0}
+#pbody{overflow-y:auto;flex:1;padding:12px 20px 32px;overscroll-behavior:contain}
+#pbody .row{display:flex;align-items:center;border-bottom:1px solid var(--pline)}
+#pbody .li{display:block;width:100%;text-align:start;padding:10px 4px;line-height:1.5;border-radius:4px;overflow-wrap:anywhere}
+#pbody .li[aria-current]{color:var(--pkey);font-weight:700}#pbody .li small{display:block;color:var(--psub);font-size:13px;font-weight:400}
+#pbody mark{background:#ffd84d;color:#1b1b1f}
+#pbody p{color:var(--psub);font-size:15px}
+#sf{display:flex;gap:8px;margin-bottom:8px}#q{flex:1;font:16px var(--got);height:44px;padding:0 12px;border:1px solid var(--psub);border-radius:8px;background:var(--pbg);color:var(--pink)}
+.solid{background:var(--pkey);color:var(--pbg);font-weight:600;padding:0 16px;white-space:nowrap}
+fieldset{border:0;padding:0;margin:0 0 18px}legend{font-size:14px;color:var(--psub);padding:0;margin-bottom:6px}
+.seg{display:flex;border:1px solid var(--psub);border-radius:9px;overflow:hidden}.seg button{flex:1;border-radius:0;font-size:14px;padding:0 4px;white-space:nowrap}.seg button+button{border-inline-start:1px solid var(--pline)}
+.seg button[aria-pressed=true]{background:var(--pkey);color:var(--pbg);font-weight:700}.seg :focus-visible{outline-offset:-4px}.seg output{flex:1;display:grid;place-items:center;font-size:15px}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#1b1b1f;color:#fff;padding:12px 18px;border-radius:9px;width:max-content;max-width:calc(100vw - 32px);z-index:10;font-size:15px;box-shadow:0 6px 24px #0006;border:1px solid #55555d}
+@media(max-width:480px){#rt span{visibility:hidden}}
+</style>
+<section id="reader" aria-label="本を読む" hidden>
+  <div id="rt">
+    <button id="home" aria-label="本だなに戻る"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span id="rtitle"></span>
+    <button id="bToc" aria-label="目次"><svg class="i"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button id="bFind" aria-label="本文を検索"><svg class="i"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button>
+    <button id="bMarks" aria-label="しおりの一覧"><svg class="i"><path d="M5 4h9v16l-4.500-3.500L5 20zM17 4h2v14"/></svg></button>
+    <button id="bMark" aria-label="このページにしおりをはさむ" aria-pressed="false"><svg class="i"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button>
+    <button id="bSet" aria-label="表示の設定"><b style="font:600 20px var(--min)">あ</b></button>
+  </div>
+  <div id="stage" tabindex="0" aria-label="本文。左右の矢印キーでページをめくれます"><div id="host"></div></div>
+  <div id="rb"><button id="back" hidden>元のページへ</button><span id="pg"></span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="本の中の位置"><span id="pct"></span></div>
+  <aside id="panel" role="dialog" aria-labelledby="ph" hidden><header><h2 id="ph"></h2><button id="px" aria-label="閉じる"><svg class="i"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="pbody"></div></aside>
+</section>
+<style>
+dialog{border:0;border-radius:12px;padding:24px;width:min(400px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 12px 50px #0007}dialog::backdrop{background:#0008}
+dialog h2{font-size:19px;margin:0 0 6px}dialog p{margin:0 0 14px;font-size:15px;color:var(--sub);overflow-wrap:anywhere}#passb{color:light-dark(#b3171d,#ff9c9c)}
+#passi{width:100%;height:44px;font:16px var(--got);padding:0 12px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);color:var(--ink)}
+dialog div{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}dialog [type=submit]{background:var(--key);color:var(--onkey);font-weight:600;padding:0 20px}#passc{padding:0 14px}
+</style>
+<dialog id="pass" aria-labelledby="passh"><form id="passf"><h2 id="passh">パスワードが必要です</h2><p id="passn"></p><p id="passb" hidden>パスワードが違うようです。もう一度入力してください。</p><input id="passi" type="password" autocomplete="off" required aria-label="ファイルのパスワード"><div><button type="button" id="passc">やめる</button><button type="submit">開く</button></div></form></dialog>
+<style>#fail{width:min(520px,calc(100vw - 32px))}#failm{color:var(--ink);white-space:pre-line}#fail summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--key);font-size:15px}#faili{font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;margin:0}#failx{background:var(--key);color:var(--onkey);font-weight:600;padding:0 20px}#failc{padding:0 14px}</style>
+<dialog id="fail" aria-labelledby="failh"><h2 id="failh">開けませんでした</h2><p id="failm"></p><details><summary>調査用の情報を見る</summary><pre id="faili"></pre></details><div><button type="button" id="failc">情報をコピー</button><button type="button" id="failx">閉じる</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
+let toastT;const toast=(m,ms=4500)=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);if(ms)toastT=setTimeout(()=>$('toast').hidden=true,ms)};
+
+/* ---------- ZIP(EPUBの中身)を読む。壊れていても、読めるところまで取り出す ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[i]=c>>>0}return u=>{let c=~0;for(let i=0;i<u.length;i++)c=t[(c^u[i])&255]^(c>>>8);return~c>>>0}})();
+/* 途中で壊れていても、そこまでの中身を返す解凍処理(ふだんはブラウザ内蔵の速いほうを使う) */
+function inflate(src){
+  let out=new Uint8Array(Math.max(4096,src.length*4)),n=0,p=0,buf=0,cnt=0,ok=false;
+  const need=k=>{if(n+k>out.length){const b=new Uint8Array(Math.max(out.length*2,n+k));b.set(out.subarray(0,n));out=b}};
+  const bits=k=>{while(cnt<k){if(p>=src.length)throw 0;buf|=src[p++]<<cnt;cnt+=8}const v=buf&((1<<k)-1);buf>>>=k;cnt-=k;return v};
+  const table=ls=>{const c=new Uint16Array(16),o=new Uint16Array(16),s=new Uint16Array(ls.length);for(const l of ls)c[l]++;c[0]=0;for(let i=1;i<16;i++)o[i]=o[i-1]+c[i-1];ls.forEach((l,i)=>{if(l)s[o[l]++]=i});return{c,s}};
+  const sym=t=>{let code=0,first=0,idx=0;for(let l=1;l<16;l++){code|=bits(1);const c=t.c[l];if(code-c<first)return t.s[idx+code-first];idx+=c;first=(first+c)<<1;code<<=1}throw 0};
+  const LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],LX=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577],DX=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  try{for(let last=0;!last;){last=bits(1);const type=bits(2);
+    if(type===0){buf=cnt=0;if(p+4>src.length)throw 0;const len=src[p]|src[p+1]<<8;if((len^0xffff)!==(src[p+2]|src[p+3]<<8))throw 0;p+=4;const k=Math.min(len,src.length-p);need(k);out.set(src.subarray(p,p+k),n);n+=k;p+=k;if(k<len)throw 0;continue}
+    if(type===3)throw 0;let L,D;
+    if(type===1){L=table([...Array(288).keys()].map(i=>i<144?8:i<256?9:i<280?7:8));D=table(Array(30).fill(5))}
+    else{const hl=bits(5)+257,hd=bits(5)+1,hc=bits(4)+4,cl=Array(19).fill(0);for(let i=0;i<hc;i++)cl[[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15][i]]=bits(3);const C=table(cl),ls=[];
+      while(ls.length<hl+hd){const s=sym(C);if(s<16)ls.push(s);else{const v=s===16?ls.at(-1):0;if(v==null)throw 0;for(let r=s===16?3+bits(2):s===17?3+bits(3):11+bits(7);r--;)ls.push(v)}}
+      L=table(ls.slice(0,hl));D=table(ls.slice(hl,hl+hd))}
+    for(;;){const s=sym(L);if(s<256){need(1);out[n++]=s;continue}if(s===256)break;const len=LB[s-257]+bits(LX[s-257]),d=sym(D),dist=DB[d]+bits(DX[d]);if(!(dist<=n)||!len)throw 0;need(len);for(let i=0;i<len;i++,n++)out[n]=out[n-dist]}
+  }ok=true}catch(e){if(e!==0)console.warn(e)}
+  return{out:out.slice(0,n),ok};
+}
+const cleanName=s=>s.replace(/\\/g,'/').replace(/^(\.?\/)+/,'');
+const zipName=u=>{try{return cleanName(new TextDecoder('utf-8',{fatal:true}).decode(u))}catch{return cleanName(new TextDecoder('shift_jis').decode(u))}};
+const undo=s=>{try{return decodeURIComponent(s)}catch{return s}};
+const looseKey=s=>undo(s).normalize('NFC').toLowerCase();
+/* 書かれた場所と実際の名前が少し違っていても、同じファイルを見つける */
+function finder(names){const m=new Map(),b=new Map(),set=new Set(names);for(const n of names){m.set(looseKey(n),n);const k=looseKey(n).split('/').pop();b.set(k,b.has(k)?null:n)}
+  return p=>{if(p==null)return null;p=cleanName(p);return set.has(p)?p:m.get(looseKey(p))||b.get(looseKey(p).split('/').pop())||null}}
+async function openZip(blob){
+  const N=blob.size,map=new Map(),bad=new Set(),log=[];let scanned=null,find=()=>null,listed=0;
+  const view=async(a,z)=>new DataView(await blob.slice(a,z).arrayBuffer()),refresh=()=>{find=finder([...map.keys()])};
+  const big=(d,i)=>d.getUint32(i,true)+d.getUint32(i+4,true)*4294967296;
+  async function index(){ // ふつうの読み方: 末尾にある一覧を使う
+    const at=Math.max(0,N-1048576),t=await view(at,N);let p=t.byteLength-22;while(p>=0&&t.getUint32(p,true)!==0x06054b50)p--;
+    if(p<0){log.push('末尾の一覧なし');return}
+    let total=t.getUint16(p+10,true),size=t.getUint32(p+12,true),off=t.getUint32(p+16,true);
+    if((off===0xffffffff||total===0xffff)&&p>=20&&t.getUint32(p-20,true)===0x07064b50){const q=big(t,p-12),e=await view(q,q+56);if(e.byteLength===56&&e.getUint32(0,true)===0x06064b50){total=big(e,32);size=big(e,40);off=big(e,48)}}
+    let d=await view(off,off+size),shift=0;
+    if(d.byteLength<4||d.getUint32(0,true)!==0x02014b50){const a=at+p-size;if(a>=0){d=await view(a,a+size);shift=a-off;log.push('一覧の位置ずれ '+shift)}}
+    for(let i=0;i+46<=d.byteLength&&d.getUint32(i,true)===0x02014b50;){
+      const nl=d.getUint16(i+28,true),xl=d.getUint16(i+30,true);if(i+46+nl>d.byteLength)break;
+      const e={f:d.getUint16(i+8,true),m:d.getUint16(i+10,true),k:d.getUint32(i+16,true),c:d.getUint32(i+20,true),u:d.getUint32(i+24,true),o:d.getUint32(i+42,true)};
+      for(let x=i+46+nl,z=Math.min(d.byteLength,x+xl);x+4<=z;x+=4+d.getUint16(x+2,true))if(d.getUint16(x,true)===1){let y=x+4;for(const k of['u','c','o'])if(e[k]===0xffffffff&&y+8<=z){e[k]=big(d,y);y+=8}}
+      e.o+=shift;map.set(zipName(new Uint8Array(d.buffer,i+46,nl)),e);listed++;i+=46+nl+xl+d.getUint16(i+32,true);
+    }
+    if(listed<total)log.push(`一覧が途中まで ${listed}/${total}`);return listed>=total&&listed>0;
+  }
+  /* 一覧が使えないとき: ファイル全体から、1件ずつの目印(PK34)を探して集め直す */
+  const scan=()=>scanned??=(async()=>{
+    const r=new Map(),u=new Uint8Array(await blob.arrayBuffer()),d=new DataView(u.buffer),marks=[];
+    for(let i=u.indexOf(80);i>=0&&i+4<=u.length;i=u.indexOf(80,i+1))if(u[i+1]===75){const s=u[i+2]<<8|u[i+3];if(s===0x0304||s===0x0102||s===0x0506||s===0x0708)marks.push([i,s])}
+    let until=0;marks.forEach(([i,s],k)=>{if(s!==0x0304||i<until||i+30>u.length)return;
+      const f=d.getUint16(i+6,true),m=d.getUint16(i+8,true),nl=d.getUint16(i+26,true),xl=d.getUint16(i+28,true),a=i+30+nl+xl;if(!nl||nl>1024||a>u.length)return;
+      const name=zipName(u.subarray(i+30,i+30+nl));if(/[\x00-\x1f]/.test(name))return;
+      let c=d.getUint32(i+18,true),un=d.getUint32(i+22,true);
+      if(!c||c===0xffffffff||a+c>u.length){const e=marks.slice(k+1).find(x=>x[0]>=a);const z=e?e[0]:u.length;if(!c||a+c>u.length)c=z-a}
+      if(!(f&8)||d.getUint32(i+18,true))until=a+c;
+      r.set(name,{f:f,m,k:d.getUint32(i+14,true),c,u:un,o:i})});
+    log.push('全体から集め直し '+r.size+'件');for(const[k,v]of r)if(!map.has(k))map.set(k,v);refresh();return r;
+  })();
+  const good=await index();refresh();if(!good)await scan();
+  if(!map.size)throw Error('読めないファイルです。EPUB・RAR・ZIPの中身が見つかりませんでした。');
+  async function bytes(p){
+    const name=find(p);if(!name)throw Error('ファイルが見つかりません: '+p);
+    let e=map.get(name),h=await view(e.o,e.o+30);
+    if(h.byteLength<30||h.getUint32(0,true)!==0x04034b50){e=(await scan()).get(name);if(!e){bad.add(name);throw Error('中身が失われています: '+name)}h=await view(e.o,e.o+30)}
+    const s=e.o+30+h.getUint16(26,true)+h.getUint16(28,true);let u=null,ok=false;
+    if(e.m===0){u=new Uint8Array(await blob.slice(s,s+(e.c||e.u)).arrayBuffer());ok=u.length===(e.c||e.u)}
+    else{
+      if(e.m===8&&e.c)try{u=new Uint8Array(await new Response(blob.slice(s,s+e.c).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());ok=!e.u||u.length===e.u}catch{}
+      if(!ok){ // 書かれた大きさが間違っている場合に備え、先のほうまで含めて試す
+        for(const z of[e.c,Math.min(N-s,Math.max(67108864,e.c))]){if(!z||ok)continue;const r=inflate(new Uint8Array(await blob.slice(s,s+z).arrayBuffer()));if(!u||r.out.length>u.length)u=r.out;ok=r.ok}
+        if(!u?.length&&e.m!==8){u=new Uint8Array(await blob.slice(s,s+e.c).arrayBuffer())}
+      }
+    }
+    if(e.f&1&&CRC(u)!==e.k&&!(e.f&8&&ok&&e.m===8))throw Object.assign(Error('このファイルにはパスワードがかかっているため、開けません。'),{locked:true});
+    if(!ok)bad.add(name);if(!u.length&&e.u)throw Error('中身が壊れています: '+name);
+    return u.buffer.byteLength===u.length?u.buffer:u.slice().buffer;
+  }
+  return{get names(){return[...map.keys()].filter(n=>!/\/$|(^|\/)(__MACOSX\/|\.)/.test(n))},find:p=>find(p),has:p=>!!find(p),size:p=>{const e=map.get(find(p));return e?.u||e?.c||0},bytes,scan,bad,log};
+}
+const memZip=f=>({names:Object.keys(f),find:p=>p in f?p:null,has:p=>p in f,size:p=>f[p]?.length||0,bytes:async p=>new TextEncoder().encode(f[p]).buffer,scan:async()=>{},bad:new Set,log:[]});
+
+/* ---------- 文字コードとXML。まちがいがあっても読み進める ---------- */
+function decode(buf){
+  const u=new Uint8Array(buf),head=new TextDecoder('latin1').decode(u.subarray(0,1024)),dec=(e,o)=>new TextDecoder(e,o).decode(u);
+  if(u[0]===0xff&&u[1]===0xfe||u[0]===60&&u[1]===0)return dec('utf-16le');if(u[0]===0xfe&&u[1]===0xff||u[0]===0&&u[1]===60)return dec('utf-16be');
+  const said=/(?:encoding|charset)\s*=\s*["']?([\w-]+)/i.exec(head)?.[1]||'';
+  if(!/2022/.test(said))try{return dec('utf-8',{fatal:true})}catch{}
+  let best=null,low=Infinity;for(const e of[said,'utf-8','shift_jis','euc-jp']){if(!e||/^utf-?16/i.test(e))continue;try{const s=dec(e),n=s.split('\uFFFD').length;if(n<low){low=n;best=s}}catch{}}return best??dec('utf-8');
+}
+const resolve=(base,href)=>{try{const u=new URL(href.trim().replace(/\\/g,'/'),'http://epub.invalid/'+base.split('/').map(encodeURIComponent).join('/'));if(u.host!=='epub.invalid')return null;return{path:undo(u.pathname.slice(1)),frag:undo(u.hash.slice(1))}}catch{return null}};
+const tidy=s=>{s=s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\uFFFE\uFFFF]/g,'');const i=s.indexOf('<');return i>0?s.slice(i):s};
+const broken=d=>d.getElementsByTagName('parsererror').length>0;
+const tags=(n,t)=>{t=t.toLowerCase();return[...n.getElementsByTagName('*')].filter(e=>{const l=e.localName.toLowerCase();return l===t||l==='x-'+t})};
+const kid=(e,re)=>[...e.children].find(c=>re.test(c.localName));
+function parseXml(s){
+  s=tidy(s);const d=new DOMParser().parseFromString(s,'application/xml');if(!broken(d))return d;
+  const h=new DOMParser().parseFromString(s.replace(/<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>/gi,'').replace(/<(\/?)[\w.-]+:(?=\w)/g,'<$1').replace(/<(\/?)(meta|link|source|image|title)\b/gi,'<$1x-$2').replace(/<([\w-]+)((?:"[^"]*"|'[^']*'|[^<>"'])*?)\/>/g,'<$1$2></$1>'),'text/html');h.fixed=true;return h;
+}
+const XH='http://www.w3.org/1999/xhtml';
+function parseHtml(s){
+  s=tidy(s);const d=new DOMParser().parseFromString(s,'application/xhtml+xml');
+  if(!broken(d)&&d.documentElement?.namespaceURI===XH&&d.getElementsByTagNameNS(XH,'body').length)return d;
+  return new DOMParser().parseFromString(s.replace(/<\?xml[\s\S]*?\?>/,'').replace(/<!\[CDATA\[|\]\]>/g,'').replace(/<(\/?)(?:html|xhtml|h):(?=\w)/gi,'<$1').replace(/<(title|script|style|a|p|div|span|i|b|em|strong|h[1-6]|ul|ol|li|td|th|tr|table|section|nav|ruby|rt|rp|iframe|textarea)\b([^<>]*)\/>/gi,'<$1$2></$1>'),'text/html');
+}
+
+/* ---------- EPUBの構造を読む ---------- */
+const DOC=/\.(xhtml|html?|xht)$/i;
+async function openBook(zip,fallbackTitle=''){
+  const text=async p=>decode(await zip.bytes(p)),soft=async p=>{try{return p?await text(p):''}catch(e){if(e.locked)throw e;return''}},notes=[];
+  const seek=re=>zip.names.filter(n=>re.test(n)).sort((a,b)=>a.split('/').length-b.split('/').length||byName(a,b));
+  // 本の情報(OPF): 案内役のcontainer.xml → なければ直接さがす → それもなければ本文を名前順に
+  let con=seek(/(^|\/)META-INF\/container\.xml$/i)[0];
+  if(!con&&!seek(/\.opf$/i).length){await zip.scan();con=seek(/(^|\/)META-INF\/container\.xml$/i)[0]}
+  const root=con?con.replace(/META-INF\/container\.xml$/i,''):'',cx=await soft(con);
+  const said=cx?tags(parseXml(cx),'rootfile').map(r=>r.getAttribute('full-path')).filter(Boolean).map(p=>zip.find(root+p)||zip.find(p)).filter(Boolean):[];
+  let opf=null,opfPath='';for(const p of[...new Set([...said,...seek(/\.opf$/i)])]){const t=await soft(p);if(!t)continue;const d=parseXml(t);if(tags(d,'item').length||tags(d,'itemref').length){opf=d;opfPath=p;break}}
+  if(!opf)opf=parseXml('<package/>');if(!opfPath)notes.push('本の情報が壊れているため、本文をファイル名の順に並べました。');else if(opf.fixed)zip.log.push('OPFの書きまちがいを補正');
+  const md=t=>tags(opf,t).map(e=>e.textContent.trim()).find(Boolean)||'';
+  const items=Object.create(null),byPath=Object.create(null),order=[];let gone=0;
+  for(const i of tags(opf,'item')){const r=resolve(opfPath,i.getAttribute('href')||'');if(!r?.path)continue;const path=zip.find(r.path)||r.path,o={path,type:(i.getAttribute('media-type')||'').trim().toLowerCase(),props:(i.getAttribute('properties')||'').split(/\s+/)};const id=(i.getAttribute('id')||'').trim();if(id&&!items[id])items[id]=o;byPath[path]??=o;order.push(o)}
+  const sp=tags(opf,'spine')[0],metas=tags(opf,'meta');
+  let spine=tags(opf,'itemref').map(r=>{const id=(r.getAttribute('idref')||'').trim(),it=items[id]||byPath[zip.find(id)];if(!it||!zip.has(it.path)){gone++;return null}return{...it,linear:r.getAttribute('linear')!=='no',props:r.getAttribute('properties')||''}}).filter(Boolean);
+  if(gone&&spine.length)notes.push(`本文のうち${gone}か所は、ファイルが失われているため飛ばします。`);
+  const plainSpine=ps=>ps.map(p=>({path:p,type:byPath[p]?.type||'',props:'',linear:true}));
+  if(!spine.length){spine=plainSpine(order.filter(o=>(/html|dtbook/.test(o.type)||DOC.test(o.path))&&!o.props.includes('nav')&&zip.has(o.path)).map(o=>o.path));
+    if(!spine.length){const a=seek(DOC).sort(byName),b=a.filter(n=>!/(^|\/)(nav|toc|navigation-documents)\.\w+$/i.test(n));spine=plainSpine(b.length?b:a)}
+    if(spine.length&&opfPath)notes.push('ページの順番の情報が壊れているため、ファイルの並び順で表示します。')}
+  if(!spine.length)throw Error('この本には、読める本文が残っていませんでした。');
+  if(!spine.some(s=>s.linear))spine.forEach(s=>s.linear=true);
+  const enc=seek(/(^|\/)META-INF\/encryption\.xml$/i)[0];
+  if(enc){ // 暗号の記載があっても、実際に本文が読めるなら開く
+    const locked=new Set(tags(parseXml(await soft(enc)),'CipherReference').map(r=>zip.find(root+undo(r.getAttribute('URI')||''))||zip.find(undo(r.getAttribute('URI')||''))));
+    const hit=spine.filter(s=>locked.has(s.path));if(hit.length&&!/<(\?xml|!doctype|html|head|body|svg|div|p)\b/i.test((await soft(hit[Math.min(1,hit.length-1)].path)).slice(0,4000)))throw Error('この本にはコピー防止(DRM)がかかっているため、開けません。購入したお店のアプリで読んでください。');
+  }
+  const gl=metas.find(m=>m.getAttribute('property')==='rendition:layout')?.textContent.trim()||(metas.some(m=>/fixed-layout/.test(m.getAttribute('name')||'')&&m.getAttribute('content')==='true')?'pre-paginated':'');
+  spine.forEach(s=>{s.fixed=/layout-pre-paginated/.test(s.props)||(gl==='pre-paginated'&&!/layout-reflowable/.test(s.props));s.w=Math.max(200,s.fixed?1000:zip.size(s.path))});
+  const total=spine.reduce((a,s)=>a+s.w,0);let acc=0;spine.forEach(s=>{s.from=acc/total;s.part=s.w/total;acc+=s.w});
+  const cov=order.find(i=>i.props.includes('cover-image'))||items[metas.find(m=>m.getAttribute('name')==='cover')?.getAttribute('content')]||order.find(i=>/^image\//.test(i.type)&&/cover|hyoshi|表紙/i.test(i.path));
+  const idx=p=>{p=zip.find(p)||p;return spine.findIndex(s=>s.path===p)};
+  const toc=[];const add=(base,label,href,d)=>{const r=href&&resolve(base,href),i=r?idx(r.path):-1;label=label.replace(/\s+/g,' ').trim();if(label)toc.push({label,d,i,frag:r?.frag||''})};
+  try{
+    const nav=order.find(i=>i.props.includes('nav'))?.path||seek(/(^|\/)(nav|toc|navigation-documents)\.x?html?$/i)[0];
+    if(nav){
+      const doc=parseHtml(await soft(nav)),ns=tags(doc,'nav'),n=ns.find(x=>/\btoc\b/.test(x.getAttribute('epub:type')||x.getAttributeNS('http://www.idpf.org/2007/ops','type')||''))||ns[0];
+      const walk=(ol,d)=>{for(const li of ol.children){const a=kid(li,/^(a|span)$/i),sub=kid(li,/^ol$/i);if(a){const c=a.cloneNode(true);tags(c,'rt').concat(tags(c,'rp')).forEach(x=>x.remove());add(nav,c.textContent,a.getAttribute('href'),d)}if(sub)walk(sub,d+1)}};
+      const ol=n&&tags(n,'ol')[0];if(ol)walk(ol,0);
+    }
+    const ncx=items[sp?.getAttribute('toc')]?.path||order.find(i=>/dtbncx/.test(i.type))?.path||seek(/\.ncx$/i)[0];
+    if(!toc.some(t=>t.i>=0)&&ncx){toc.length=0;const walk=(p,d)=>{for(const c of p.children)if(/^navpoint$/i.test(c.localName)){const l=kid(c,/^navlabel$/i);add(ncx,(l||c).textContent.slice(0,200),kid(c,/^content$/i)?.getAttribute('src'),d);walk(c,d+1)}};const m=tags(parseXml(await soft(ncx)),'navMap')[0];if(m)walk(m,0)}
+  }catch(e){console.warn('目次を読めませんでした',e)}
+  if(!toc.some(t=>t.i>=0)){toc.length=0;spine.forEach((s,i)=>s.linear&&toc.push({label:(i+1)+'番目のまとまり',d:0,i,frag:''}))}
+  const rtl=sp?.getAttribute('page-progression-direction')==='rtl'||metas.some(m=>m.getAttribute('name')==='primary-writing-mode'&&/rl/.test(m.getAttribute('content')||''));
+  return{zip,text,spine,toc,byPath,idx,notes,title:md('title')||fallbackTitle||'題名のない本',author:tags(opf,'creator').map(c=>c.textContent.trim()).filter(Boolean).join('、'),uid:md('identifier'),rtl,lang:md('language'),
+    cover:cov&&zip.has(cov.path)&&/^image\//.test(cov.type||mime(cov.path))?cov:null,urls:new Map(),css:new Map(),fonts:[],texts:[]};
+}
+
+/* ---------- 画像を集めた本(RAR・CBR・ZIP・CBZ) ---------- */
+const IMG=/\.(jpe?g|png|gif|webp|avif|bmp|svg)$/i,ARC=/\.(epub|cbz|cbr|zip|rar)$/i;
+const mime=p=>{const x=p.split('.').pop().toLowerCase();return'image/'+({jpg:'jpeg',svg:'svg+xml'}[x]||x)};
+const coll=new Intl.Collator('ja',{numeric:true,sensitivity:'base'});
+const byName=(a,b)=>{const x=a.split('/'),y=b.split('/');for(let i=0;i<Math.min(x.length,y.length);i++){const c=coll.compare(x[i],y[i]);if(c)return c}return x.length-y.length};
+function openImages(zip,title){
+  const ps=zip.names.filter(n=>IMG.test(n)).sort(byName),byPath=Object.create(null),n=ps.length;
+  if(!n)throw Error('この中には、読める画像やEPUBが見つかりませんでした。');
+  ps.forEach(p=>byPath[p]={path:p,type:mime(p)});
+  const spine=ps.map((p,i)=>({path:p,type:mime(p),image:true,fixed:true,linear:true,props:'',w:1,from:i/n,part:1/n}));
+  const toc=[];let last=null;ps.forEach((p,i)=>{const d=p.split('/').slice(0,-1).join('/');if(d!==last){last=d;toc.push({label:d.split('/').pop()||title,d:0,i,frag:''})}});
+  if(toc.length===1){toc.length=0;for(let i=0;i<n;i+=10)toc.push({label:(i+1)+'ページ',d:0,i,frag:''})}
+  return{zip,images:true,notes:[],text:async()=>'',spine,toc,byPath,idx:p=>ps.indexOf(p),title,author:'',uid:'',rtl:true,lang:'',cover:byPath[ps[0]],urls:new Map(),css:new Map(),fonts:[],texts:[]};
+}
+async function openAny(blob,title){
+  const z=blob.names?blob:await openZip(blob),pics=()=>z.names.some(n=>IMG.test(n)),bookish=()=>z.names.some(n=>/(^|\/)(mimetype|container\.xml)$|\.(opf|ncx|xhtml|html?|xht)$/i.test(n));
+  if(!bookish()&&pics())return openImages(z,title);
+  try{return await openBook(z,title)}catch(e){if(e.locked||/DRM/.test(e.message)||!pics())throw e;const b=openImages(z,title);b.notes.push('本文が壊れているため、残っている画像だけを表示します。');return b}
+}
+/* 中身をそのまま(圧縮なしで)ZIPに詰め直す。次からは解凍なしで、必要なページだけ読める */
+function packer(){const parts=[],cen=[],enc=new TextEncoder();let off=0,size=0,count=0;
+  const head=(sig,len)=>{const d=new DataView(new ArrayBuffer(len));d.setUint32(0,sig,true);return d};
+  return{add(name,bytes,crc){const nm=enc.encode(name),h=head(0x04034b50,30),c=head(0x02014b50,46);
+      for(const[d,k]of[[h,4],[c,6]]){d.setUint16(k,20,true);d.setUint16(k+2,0x800,true);d.setUint32(k+10,crc>>>0,true);d.setUint32(k+14,bytes.length,true);d.setUint32(k+18,bytes.length,true);d.setUint16(k+22,nm.length,true)}
+      c.setUint32(42,off,true);parts.push(h,nm,new Blob([bytes]));cen.push(c,nm);off+=30+nm.length+bytes.length;size+=46+nm.length;count++},get count(){return count},
+    done(){const e=head(0x06054b50,22);e.setUint16(8,count,true);e.setUint16(10,count,true);e.setUint32(12,size,true);e.setUint32(16,off,true);return new Blob([...parts,...cen,e],{type:'application/zip'})}};
+}
+const rarWorker=async()=>new Worker('unrar-worker.js');
+async function unrar(file){
+  const w=await rarWorker();let password;
+  try{for(;;){
+    const p=packer(),err=await new Promise((ok,ng)=>{w.onerror=e=>ng(Error('RARを開く部品を読み込めませんでした。ページを読み込み直してください。'+(e.message?' ('+e.message+')':'')));
+      w.onmessage=({data:m})=>{if(m.err)ok(m);else if(m.done)ok(null);else{p.add(m.name,m.bytes,m.crc);toast(`「${file.name}」を取り出しています(${m.n} / ${m.total})`,0)}};w.postMessage({file,password})});
+    if(!err)return p.done();
+    if(err.err==='broken'&&p.count){const b=p.done();b.partial=true;return b}
+    if(/password/.test(err.err)){password=await askPass(file.name,err.err==='badpassword');if(!password)throw Error('パスワードが入力されなかったため、開くのをやめました。');toast(`「${file.name}」を読み込んでいます`,0);continue}
+    console.warn(err.detail||err.err);
+    throw Error({volume:'分割されたRAR(part1、part2など)には対応していません。パソコンで1つにまとめてから開いてください。',empty:'このRARの中には、読める画像やEPUBが見つかりませんでした。'}[err.err]||'このRARは読み込めませんでした。壊れているか、途中までしか入っていない可能性があります。');
+  }}finally{w.terminate()}
+}
+function askPass(name,bad){return new Promise(ok=>{
+  $('toast').hidden=true;const d=$('pass');$('passn').textContent=name;$('passb').hidden=!bad;$('passi').value='';let v=null;
+  $('passf').onsubmit=e=>{e.preventDefault();v=$('passi').value;d.close()};$('passc').onclick=()=>d.close();d.onclose=()=>{$('passi').value='';ok(v)};d.showModal();$('passi').focus();
+})}
+
+async function url(b,p){p=b.zip.find(p);if(!p)return'';if(!b.urls.has(p))b.urls.set(p,b.zip.bytes(p).then(x=>URL.createObjectURL(new Blob([x],{type:IMG.test(p)?mime(p):b.byPath[p]?.type||''}))));return b.urls.get(p)}
+
+/* ---------- 本のCSSを読み替える ---------- */
+const fixProps=s=>s.replace(/-epub-text-combine\s*:\s*\w+/gi,'text-combine-upright:all').replace(/-epub-/gi,'');
+async function subUrls(b,base,s){const re=/url\(\s*(['"]?)(.*?)\1\s*\)/gi,ms=[...s.matchAll(re)];if(!ms.length)return s;const us=await Promise.all(ms.map(async m=>{if(/^data:/i.test(m[2]))return m[0];const r=resolve(base,m[2]);return r&&!/\.(ttf|otf|woff2?)$/i.test(r.path)?`url("${await url(b,r.path)}")`:r?`url("font:${encodeURIComponent(r.path)}")`:'url("")'}));let i=0;return s.replace(re,()=>us[i++])}
+async function cssText(b,path,seen=new Set){
+  path=b.zip.find(path);if(!path||seen.has(path))return'';seen.add(path);let s=(await b.text(path).catch(()=>'')).replace(/\/\*[\s\S]*?\*\//g,'').replace(/@charset[^;]*;/i,'');
+  let pre='';for(const m of s.matchAll(/@import\s+(?:url\()?\s*['"]?([^'")\s;]+)[^;]*;/gi)){const r=resolve(path,m[1]);if(r)pre+=await cssText(b,r.path,seen)}
+  return pre+await subUrls(b,path,s.replace(/@import[^;]*;/gi,''));
+}
+const relSize=v=>{const m=/^([\d.]+)(px|pt)$/.exec(v);return m?(m[1]/(m[2]==='px'?16:12)).toFixed(3)+'rem':null};
+function sheet(b,text){
+  const sh=new CSSStyleSheet();sh.replaceSync(fixProps(text));
+  const walk=rs=>{for(const r of rs){
+    if(r instanceof CSSFontFaceRule){const m=/font:([^"')]+)/.exec(r.style.getPropertyValue('src')||r.cssText),fam=r.style.getPropertyValue('font-family').replace(/^["']|["']$/g,'');if(m)loadFont(b,decodeURIComponent(m[1]),fam,r.style);continue}
+    if(r.selectorText){const t=r.selectorText.replace(/(^|[\s>+~,(])(html|body)(?![\w-])/gi,(_,a,n)=>a+'.epub-'+n.toLowerCase()).replace(/:root/g,'.epub-html');if(t!==r.selectorText)r.selectorText=t;const f=relSize(r.style.fontSize);if(f)r.style.setProperty('font-size',f,r.style.getPropertyPriority('font-size'))}
+    if(r.cssRules)walk(r.cssRules);
+  }};walk(sh.cssRules);return sh;
+}
+function loadFont(b,p,fam,st){const k=p+fam;if(b.fonts.some(f=>f.k===k)||!b.zip.has(p))return;const o={k};b.fonts.push(o);o.p=b.zip.bytes(p).then(async x=>{const f=new FontFace(fam,x,{weight:st.getPropertyValue('font-weight')||'normal',style:st.getPropertyValue('font-style')||'normal'});await f.load();if(B===b){document.fonts.add(f);o.f=f}}).catch(()=>{})}
+
+/* ---------- 章を安全な形に組み立てる ---------- */
+const BAD='script,iframe,object,embed,base,meta,link,noscript,frame,frameset';
+const skip=n=>{for(let p=n.parentNode;p&&p.nodeType===1;p=p.parentNode){if(/^(rt|rp|script|style|title)$/i.test(p.localName))return true;if(p.classList?.contains('epub-body')||p.localName==='body')break}return false};
+const textNodes=root=>{const w=document.createTreeWalker(root,4),a=[];let n,o=0;while(n=w.nextNode())if(!skip(n)&&n.data.length){a.push({n,o});o+=n.data.length}a.len=o;return a};
+async function buildImage(b,i){
+  const s=b.spine[i],u=await url(b,s.path),im=el('img',{src:u,alt:(i+1)+'ページ',draggable:false}),D=el('div',{className:'epub-body'}),H=el('div',{className:'epub-html'},D);let vp=[800,1200];
+  try{await im.decode();if(im.naturalWidth)vp=[im.naturalWidth,im.naturalHeight];im.style.cssText='display:block;width:100%;height:100%';D.append(im)}catch{D.append(el('p',{style:'padding:80px;font-size:32px',textContent:`${i+1}ページの画像は表示できませんでした。(${s.path.split('/').pop()})`}))}
+  // 近くのページだけを手元に残し、次のページを先に読んでおく
+  b.spine.forEach((x,k)=>{if(Math.abs(k-i)>4&&b.urls.has(x.path)){b.urls.get(x.path).then(URL.revokeObjectURL).catch(()=>{});b.urls.delete(x.path)}});
+  if(b.spine[i+1])url(b,b.spine[i+1].path).then(u=>{new Image().src=u}).catch(()=>{});
+  return{H,D,sheets:[],vp};
+}
+const lostPage=i=>{const D=el('div',{className:'epub-body'},el('p',{textContent:`(${i+1}番目のまとまりは、ファイルが壊れていて読めませんでした。次へ進むと、続きを読めます。)`}));return{H:el('div',{className:'epub-html',lang:'ja'},D),D,sheets:[],vp:[600,800],lost:true}};
+async function buildChapter(b,i){
+  if(b.spine[i].image)return buildImage(b,i);
+  const s=b.spine[i];let doc,raw='',why=null;try{raw=await b.text(s.path)}catch(e){if(e.locked)throw e;why=e}
+  if(why||!raw.trim())return lostPage(i);
+  if(/svg/.test(s.type)||/^\s*(<\?xml[^>]*>\s*)?(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(raw)){doc=document.implementation.createHTMLDocument('');doc.body.append(doc.importNode(parseXml(raw).documentElement,true))}else doc=parseHtml(raw);
+  const body=tags(doc,'body')[0],root=doc.documentElement,sheets=[];
+  for(const n of [...doc.querySelectorAll('link,style')]){
+    if(n.localName==='style')sheets.push(sheet(b,await subUrls(b,s.path,n.textContent)));
+    else if(/stylesheet/i.test(n.getAttribute('rel')||(/\.css$/i.test(n.getAttribute('href')||'')?'stylesheet':''))&&!/alternate/i.test(n.getAttribute('rel')||'')){const r=resolve(s.path,n.getAttribute('href')||'');if(r){if(!b.css.has(r.path))b.css.set(r.path,cssText(b,r.path).then(t=>sheet(b,t)));const c=await b.css.get(r.path).catch(()=>null);if(c)sheets.push(c)}}
+  }
+  const vp=/width\s*=\s*([\d.]+)[\s\S]*?height\s*=\s*([\d.]+)/.exec(doc.querySelector('meta[name=viewport]')?.getAttribute('content')||'');
+  const H=el('div'),D=el('div');
+  const cp=(from,to,c)=>{if(!from)return;for(const a of from.attributes)if(/^(id|lang|dir|style)$/.test(a.name))to.setAttribute(a.name,a.value);to.className=c+' '+(from.getAttribute('class')||'')};
+  cp(root,H,'epub-html');cp(body,D,'epub-body');
+  const lang=root.getAttribute('lang')||root.getAttribute('xml:lang')||b.lang;if(lang)H.lang=lang;
+  // 画像などの場所は、画面に入れる前(まだ何も読み込まれない文書の中)で書き換える
+  if(body)body.querySelectorAll(BAD+',style').forEach(n=>n.remove());
+  const jobs=[];
+  for(const n of [H,D,...(body?body.querySelectorAll('*'):[])]){
+    for(const a of [...n.attributes]){
+      if(/^on/i.test(a.name)||/^\s*javascript:/i.test(a.value)||a.name==='srcset'||a.name==='action'||a.name==='autoplay')n.removeAttributeNode(a);
+      else if(a.name==='style'){const st=a.value;jobs.push(subUrls(b,s.path,fixProps(st)).then(v=>{n.setAttribute('style',v);const f=relSize(n.style.fontSize);if(f)n.style.fontSize=f}))}
+      else if(a.name==='src'||a.name==='poster'||(a.localName==='href'&&/^(image|use)$/.test(n.localName))){
+        if(/^data:/.test(a.value)||a.value[0]==='#')continue;const r=resolve(s.path,a.value);
+        if(!r)n.removeAttributeNode(a);else jobs.push(url(b,r.path).then(u=>{a.value=u}));
+      }
+    }
+    if(n.localName==='a'){const h=n.getAttribute('href')||n.getAttributeNS('http://www.w3.org/1999/xlink','href');if(h){const r=resolve(s.path,h);if(r){n.setAttribute('data-go',JSON.stringify(r));n.setAttribute('href','#')}else if(/^https?:/i.test(h)){n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer')}else n.removeAttribute('href')}}
+    if(/^(input|button|select|textarea)$/.test(n.localName))n.setAttribute('disabled','');
+  }
+  await Promise.all(jobs.map(j=>j.catch(()=>{})));
+  if(body)for(const c of [...body.childNodes])D.append(document.importNode(c,true));
+  if(b.zip.bad.has(s.path))D.append(el('p',{textContent:'(ここから先は、ファイルが壊れていて読めませんでした。)'}));
+  if(S.deco==='off'){sheets.length=0;H.removeAttribute('style');D.querySelectorAll('[style]').forEach(n=>n.removeAttribute('style'));D.removeAttribute('style');if(b.rtl)H.style.writingMode='vertical-rl'}
+  else if(b.rtl&&!sheets.some(x=>x.cssRules.length)&&!s.fixed&&doc.querySelector('link')&&!H.style.writingMode)H.style.writingMode='vertical-rl'; // 見た目の指定が失われた縦書きの本
+  H.append(D);return{H,D,sheets,vp:vp&&[+vp[1],+vp[2]]};
+}
+
+/* ---------- 保存(IndexedDB。使えないときはメモリだけ) ---------- */
+let db=null;const mem={meta:new Map,file:new Map};
+const dbReady=new Promise(r=>{try{const q=indexedDB.open('epub-reader',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('file')};q.onsuccess=()=>{db=q.result;r()};q.onerror=q.onblocked=()=>r();setTimeout(r,3000)}catch{r()}});
+const tx=(st,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(st,mode),q=f(t.objectStore(st));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ng(t.error)});
+const putMeta=async m=>{mem.meta.set(m.id,m);if(db)await tx('meta','readwrite',s=>s.put(m)).catch(()=>{})};
+/* iPad・iPhoneでは、保存したBlob(ファイルの形のデータ)が後から読めなくなることがある。
+   そのため本は4MBずつの生データに分けて保存し、読むときは必要な部分だけ取り出す */
+const PART=4194304,VER='12/27 第5版',INNER=(()=>{try{return self!==top}catch{return true}})();
+const wipe=id=>tx('file','readwrite',s=>{s.delete(IDBKeyRange.bound(id+'#',id+'#\uffff'));return s.delete(id)});
+const partKey=(id,i)=>id+'#'+String(i).padStart(6,'0');
+async function store(id,blob){
+  mem.file.set(id,blob);if(!db)return false;
+  try{await wipe(id);const n=Math.ceil(blob.size/PART);
+    for(let i=0;i<n;i++){const buf=await blob.slice(i*PART,Math.min(blob.size,(i+1)*PART)).arrayBuffer();await tx('file','readwrite',s=>s.put(buf,partKey(id,i)))}
+    await tx('file','readwrite',s=>s.put({parts:n,size:blob.size},id));
+    const back=await getSaved(id),k=Math.min(16,blob.size);if((await back.slice(blob.size-k,blob.size).arrayBuffer()).byteLength!==k)throw Error('保存の確認に失敗');
+    mem.file.delete(id);return true;
+  }catch(e){console.warn('保存できませんでした',e);await wipe(id).catch(()=>{});return false}
+}
+function savedFile(id,size){const keep=new Map;
+  const part=i=>{if(!keep.has(i)){if(keep.size>2)keep.delete(keep.keys().next().value);keep.set(i,tx('file','readonly',s=>s.get(partKey(id,i))).then(b=>{if(!b)throw Error('保存した本の一部が見つかりません。');return new Uint8Array(b)}))}return keep.get(i)};
+  const read=async(a,z)=>{const out=new Uint8Array(Math.max(0,z-a));for(let p=a;p<z;){const i=Math.floor(p/PART),b=await part(i),x=p-i*PART,q=b.subarray(x,Math.min(b.length,x+z-p));if(!q.length)throw Error('保存した本の一部が欠けています。');out.set(q,p-a);p+=q.length}return out.buffer};
+  const clampTo=v=>Math.max(0,Math.min(size,v));
+  const view=(a,z)=>({size:z-a,arrayBuffer:()=>read(a,z),slice:(x=0,y=z-a)=>view(clampTo(a+x),Math.max(clampTo(a+x),Math.min(z,clampTo(a+y)))),stream:()=>new ReadableStream({async start(c){try{c.enqueue(new Uint8Array(await read(a,z)));c.close()}catch(e){c.error(e)}}})});
+  return view(0,size);
+}
+/* 前の版でBlobのまま保存した本を、使える方法が見つかるまで順に試して読む */
+async function rescue(b){
+  const ways=[()=>b.arrayBuffer(),()=>new Promise((ok,ng)=>{const f=new FileReader;f.onload=()=>ok(f.result);f.onerror=()=>ng(f.error);f.readAsArrayBuffer(b)}),async()=>{const u=URL.createObjectURL(b);try{return await(await fetch(u)).arrayBuffer()}finally{URL.revokeObjectURL(u)}}];
+  for(const w of ways)try{const x=await w();if(x.byteLength)return x}catch{}return null;
+}
+async function getSaved(id){
+  const v=db&&await tx('file','readonly',s=>s.get(id));if(!v)return null;
+  if(v instanceof Blob){const x=await rescue(v);if(!x)throw Error('この本は、前の版の保存方法に不具合があったため、中身を読み出せません。お手数ですが、もう一度「本を開く」から同じファイルを選んでください。選び直すと、本だなのこの本がそのまま使えるようになります。');const b=new Blob([x]);await store(id,b);return b}
+  return savedFile(id,v.size);
+}
+const getFile=async id=>mem.file.get(id)||getSaved(id);
+const drop=async id=>{mem.meta.delete(id);mem.file.delete(id);if(db){await tx('meta','readwrite',s=>s.delete(id)).catch(()=>{});await wipe(id).catch(()=>{})}};
+/* 表紙も生データで持つ */
+const packImg=async b=>b?{type:b.type,buf:await b.arrayBuffer()}:null;
+const unpackImg=c=>c instanceof Blob?c:new Blob([c.buf],{type:c.type});
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+/* ---------- 最初から入っている見本の本 ---------- */
+const X=(t,b)=>`<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ja"><head><title>${t}</title><link rel="stylesheet" href="s.css"/></head><body>${b}</body></html>`;
+const SAMPLE={
+'META-INF/container.xml':'<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>',
+'b.opf':`<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>はじめての一冊</dc:title><dc:creator>使い方の見本</dc:creator><dc:identifier>sample</dc:identifier><dc:language>ja</dc:language></metadata><manifest><item id="n" href="n.xhtml" properties="nav" media-type="application/xhtml+xml"/><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="rtl"><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>`,
+'n.xhtml':X('目次','<nav epub:type="toc" xmlns:epub="http://www.idpf.org/2007/ops"><ol><li><a href="a.xhtml">一 ページをめくる</a></li><li><a href="b.xhtml">二 読みやすくする</a></li><li><a href="c.xhtml">三 自分の本を開く</a></li></ol></nav>'),
+'s.css':'html{writing-mode:vertical-rl}body{line-height:1.9}h1{font-size:1.5em;margin:0 0 0 1.5em;font-weight:600}p{margin:0;text-indent:1em}',
+'a.xhtml':X('一','<h1>一 ページをめくる</h1><p>これは、使い方をかねた<ruby>見本<rt>みほん</rt></ruby>の本です。日本語の小説と同じように、<ruby>縦書<rt>たてが</rt></ruby>きで右から左へと進みます。</p><p>画面の左のほうを軽く押すと次のページへ、右のほうを押すと前のページへ戻ります。指で横になでても、めくることができます。横書きの本では、右が「次」になります。</p><p>パソコンでは、矢印キーやスペースキー、マウスのホイールも使えます。</p><p>画面のまんなかを押すと、上と下のボタンが消えて、文章だけになります。もう一度押すと戻ります。</p><p>下のつまみを動かすと、本の中を大きく移動できます。上の「目次」からは、読みたい章へまっすぐ行けます。</p>'),
+'b.xhtml':X('二','<h1>二 読みやすくする</h1><p>右上の「あ」を押すと、文字の大きさ、<ruby>書体<rt>しょたい</rt></ruby>、行の間、余白、背景の色を変えられます。夜に読むときは、背景を「夜」にすると、まぶしさがやわらぎます。</p><p>縦書きの本を横書きに、横書きの本を縦書きに変えることもできます。どちらに変えても、読んでいた場所はそのままです。</p><p>ふりがなは、表示したり、隠したりできます。</p><p>しおりは何枚でもはさめます。上のしおりの形を押すと、そのページにはさまり、もう一度押すとはずれます。</p><p>ことばを探したいときは、虫めがねを押してください。本の最初から最後までを調べて、見つかった場所を並べます。たとえば「しおり」で探すと、このページが見つかります。</p>'),
+'c.xhtml':X('三','<h1>三 自分の本を開く</h1><p>本だなに戻って「本を開く」を押し、<ruby>EPUB<rt>イーパブ</rt></ruby>のファイルを選んでください。画像を集めたRARやZIPも、そのまま本として読めます。パソコンでは、ファイルを画面に落としても開けます。</p><p>一度開いた本は本だなに並び、次からは表紙を押すだけで続きから読めます。</p><p>本のファイルが外へ送られることはありません。この端末のブラウザの中だけに保存されます。そのため、ブラウザのデータを消すと本だなも空になります。元のファイルは、消さずに取っておいてください。</p><p>電子書籍のお店で買った本には、コピーを防ぐ<ruby>鍵<rt>かぎ</rt></ruby>がかかっていることがあります。鍵のかかった本は、ここでは開けません。</p><p>それでは、よい読書を。</p>')};
+
+/* ---------- 本だな ---------- */
+let coverUrls=[];
+const hue=['#2f4b8f','#8c2f39','#4b3a63','#1f6170','#7a4a21','#3b3b44'];
+function cover(m,tag='div'){const c=el(tag,{className:'cover'}),plain=()=>{let h=0;for(const x of m.title)h=(h*31+x.codePointAt(0))>>>0;c.style.background=hue[h%hue.length];c.replaceChildren(el('b',{textContent:m.title}))};if(m.cover){const u=URL.createObjectURL(unpackImg(m.cover));coverUrls.push(u);c.append(el('img',{src:u,alt:'',onerror:()=>c.isConnected&&plain()}))}else plain();return c}
+const sampleMeta=()=>({id:'sample',title:'はじめての一冊',author:'使い方の見本',added:0,opened:0,prog:0,marks:[],...ls.get('epub-sample')});
+async function shelf(){
+  coverUrls.forEach(URL.revokeObjectURL);coverUrls=[];
+  let ms=[...mem.meta.values()];if(!ls.get('epub-nosample'))ms.push(mem.meta.get('sample')||sampleMeta());
+  ms=[...new Map(ms.map(m=>[m.id,m])).values()].sort((a,b)=>Math.max(b.opened,b.added)-Math.max(a.opened,a.added));
+  const m=ms[0],now=$('now');now.replaceChildren();
+  if(m){const go=el('button',{className:'go',id:'resume',textContent:m.prog>0?'続きから読む':'読みはじめる',onclick:()=>openId(m.id)}),c=cover(m,'button');c.setAttribute('aria-label',m.title+'を開く');c.onclick=()=>openId(m.id);
+    now.append(el('div',{},el('h2',{textContent:m.title}),el('p',{textContent:[m.author,m.prog>0?Math.round(m.prog*100)+'%まで読みました':''].filter(Boolean).join(' ・ ')}),go),c)}
+  else now.append(el('div',{},el('h2',{textContent:'読みたい本を開きましょう'}),el('p',{textContent:'EPUBやRARのファイルを選ぶと、ここに並びます。'})));
+  $('books').replaceChildren(...ms.map(m=>{
+    const c=cover(m,'button');c.setAttribute('aria-label',m.title+'を開く');c.onclick=()=>openId(m.id);
+    const d=el('button',{className:'del',textContent:'削除'});d.setAttribute('aria-label',m.title+'を本だなから削除');let t;
+    d.onclick=async()=>{if(!d.classList.contains('sure')){d.classList.add('sure');d.textContent='本当に削除';d.removeAttribute('aria-label');t=setTimeout(()=>{d.classList.remove('sure');d.textContent='削除'},4000);return}clearTimeout(t);if(m.id==='sample'){ls.set('epub-nosample',1);mem.meta.delete('sample')}else await drop(m.id);shelf()};
+    const p=Math.round(m.prog*100);
+    return el('li',{},c,el('div',{className:'t',textContent:m.title}),el('div',{className:'a',textContent:m.author||(m.images?'画像の本':'著者の記載なし')}),el('div',{className:'bar'},el('i',{style:`width:${p}%`})),el('div',{className:'f'},el('span',{textContent:p+'%'}),d));
+  }));
+}
+async function thumb(blob){try{const b=await createImageBitmap(blob),k=Math.min(1,540/b.width),c=el('canvas',{width:Math.round(b.width*k),height:Math.round(b.height*k)});c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return await new Promise(r=>c.toBlob(x=>r(x||blob),'image/jpeg',.85))}catch{return blob}}
+/* 1つのファイルを本だなへ。中にEPUBや別の書庫があれば、それぞれを1冊として取り込む */
+async function take(f,out,depth=0){
+  const h=new Uint8Array(await f.slice(0,8).arrayBuffer()),sig=String.fromCharCode(...h);let blob=f;
+  if(sig.startsWith('Rar!\x1a\x07'))blob=await unrar(f);
+  else if(sig.startsWith('7z\xbc\xaf'))throw Error('7z形式には対応していません。RARかZIPに直してから開いてください。');
+  else if(sig.startsWith('%PDF'))throw Error('これはPDFファイルです。このリーダーではPDFは読めません。');
+  else if(new TextDecoder('latin1').decode(await f.slice(60,68).arrayBuffer())==='BOOKMOBI')throw Error('これはKindle用の形式(MOBI・AZW)です。このリーダーでは読めません。');
+  const z=await openZip(blob);out.zip=z;const inner=z.has('META-INF/container.xml')?[]:z.names.filter(n=>ARC.test(n)).sort(byName);
+  if(inner.length&&depth<2){for(const n of inner){const name=n.split('/').pop();try{await take(new File([await z.bytes(n)],name),out,depth+1)}catch(e){out.errs.push(name+': '+e.message)}}return}
+  const title=f.name.replace(/\.[^.]+$/,''),b=await openAny(z,title),id=f.size+'-'+(b.uid||f.name),old=mem.meta.get(id);
+  let cv=null;try{if(b.cover)cv=new Blob([await b.zip.bytes(b.cover.path)],{type:b.cover.type||mime(b.cover.path)})}catch(e){if(e.locked)throw e}
+  if(!b.images&&!b.spine.some(s=>s.fixed))for(const s of b.spine.slice(0,3))await b.zip.bytes(s.path).catch(e=>{if(e.locked)throw e});
+if(cv&&b.images)cv=await thumb(cv);
+  if(blob.partial)b.notes.push('RARの一部が壊れていたため、取り出せた分だけを入れました。');
+  out.kept=await store(id,blob)&&out.kept;
+  await putMeta({pos:null,prog:0,marks:[],opened:0,...old,id,notes:b.notes,title:b.title,author:b.author,images:!!b.images,cover:await packImg(cv),added:Date.now()});out.ids.push(id);
+}
+async function diagnose(f,z,e){let h='';try{h=[...new Uint8Array(await f.slice(0,16).arrayBuffer())].map(x=>x.toString(16).padStart(2,'0')).join(' ')}catch{}
+  return[`ファイル: ${f.name} (${f.size}バイト)`,`先頭: ${h}`,`エラー: ${e?.message||e}`,z?`中身: ${z.names.length}件 / ${z.log.join('、')||'一覧は正常'} / 壊れた項目 ${z.bad.size}件`:'中身: 開けず',...(z?z.names.slice(0,40).map(n=>`  ${n} (${z.size(n)})`):[]),`版: ${VER}`,`ブラウザ: ${navigator.userAgent}`,''].join('\n')}
+function showFail(errs,info){$('failm').textContent=errs.join('\n');$('faili').textContent=info;$('failc').textContent='情報をコピー';$('fail').showModal()}
+async function addFiles(fs){
+  fs=[...fs];if(!fs.length)return;const out={ids:[],errs:[],kept:true};
+  for(const f of fs){toast(`「${f.name}」を読み込んでいます`,0);out.zip=null;try{await take(f,out)}catch(e){console.error(e);out.errs.push(fs.length>1?f.name+': '+e.message:e.message);out.info=(out.info||'')+await diagnose(f,out.zip,e)}}
+  $('toast').hidden=true;await shelf();
+  if(out.errs.length)showFail(out.errs,out.info||'');else if(!out.kept)toast('本を開けましたが、このブラウザには保存できませんでした。閉じると本だなから消えます。',8000);else if(out.ids.length>1)toast(out.ids.length+'冊を本だなに入れました。');
+  if(out.ids.length===1&&!out.errs.length)openId(out.ids[0]);
+}
+$('pick').onclick=()=>{$('file').value='';$('file').click()};
+$('file').onchange=e=>{addFiles(e.target.files)};
+let dragN=0;const isF=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+addEventListener('dragenter',e=>{if(isF(e)){dragN++;$('drop').hidden=false}});addEventListener('dragleave',e=>{if(isF(e)&&--dragN<=0){dragN=0;$('drop').hidden=true}});
+addEventListener('dragover',e=>{if(isF(e))e.preventDefault()});addEventListener('drop',e=>{if(!isF(e))return;e.preventDefault();dragN=0;$('drop').hidden=true;const fs=[...e.dataTransfer.files];if(B)closeBook();addFiles(fs)});
+
+$('failx').onclick=()=>$('fail').close();
+$('failc').onclick=async()=>{try{await navigator.clipboard.writeText($('faili').textContent);$('failc').textContent='コピーしました'}catch{getSelection().selectAllChildren($('faili'));$('failc').textContent='選択しました。コピーしてください'}};
+
+/* ---------- 読む画面 ---------- */
+let B=null,M=null,ch=0,page=0,pages=1,cur=null,nodes=[],L={},token=0,stack=[],saveT,busy=false;
+const S=Object.assign({size:18,font:'book',lead:'book',margin:'mid',theme:'auto',dir:'book',flow:'page',ruby:'on',deco:'on'},ls.get('epub-settings'));
+const sr=$('host').attachShadow({mode:'open'});
+const base=new CSSStyleSheet(),over=new CSSStyleSheet();
+base.replaceSync(`:host{display:block;-webkit-text-size-adjust:none;text-size-adjust:none}
+.clip{position:absolute;inset:0}.clip.s{overflow:auto;overscroll-behavior:contain}
+.epub-html,.epub-body{margin:0!important;padding:0!important;max-width:none!important;max-height:none!important;min-height:0!important;position:static!important;float:none!important;columns:auto!important}
+.epub-html{font-size:1rem;line-height:1.75;font-family:var(--bf);overflow-wrap:anywhere;line-break:strict;height:auto!important;width:auto!important;overflow:visible!important}
+.epub-body{height:auto!important;width:auto!important;overflow:visible!important}
+img,svg,video{max-width:var(--pw)!important;max-height:var(--ph)!important;break-inside:avoid;object-fit:contain}
+pre{white-space:pre-wrap}table{max-width:100%}h1,h2,h3{break-after:avoid;break-inside:avoid}p{orphans:1;widows:1}
+a[href]{color:var(--pkey)}rt{font-size:.5em;user-select:none;-webkit-user-select:none}
+::highlight(hit){background:#ffd84d;color:#1b1b1f}
+.nx{font:600 15px var(--got);writing-mode:horizontal-tb;background:var(--pkey);color:var(--pbg);border:0;border-radius:8px;min-height:44px;padding:0 20px;margin:32px;cursor:pointer}
+.fx .epub-html,.fx .epub-body{width:var(--fw)!important;height:var(--fh)!important;position:relative!important;overflow:hidden!important}.fx img,.fx svg{max-width:none!important;max-height:none!important}`);
+const darkQ=matchMedia('(prefers-color-scheme:dark)');
+const theme=()=>S.theme!=='auto'?S.theme:(document.documentElement.dataset.theme||(darkQ.matches?'dark':'light'))==='dark'?'night':'white';
+function applyStyle(){
+  document.documentElement.style.fontSize=B?S.size+'px':'';const t=theme();$('reader').dataset.t=t;
+  $('host').style.setProperty('--bf',S.font==='got'?'var(--got)':'var(--min)');
+  let c='';
+  if(t!=='white')c+='.epub-html,.epub-body,.epub-body *:not(svg *){color:inherit!important;background-color:transparent!important;border-color:currentColor}.epub-body a[href]{color:var(--pkey)!important}';
+  if(S.font!=='book')c+=`.epub-html,.epub-body,.epub-body *{font-family:var(--${S.font})!important}`;
+  if(S.lead!=='book')c+=`.epub-html,.epub-body,.epub-body *:not(rt):not(ruby){line-height:${{tight:1.5,mid:1.8,wide:2.2}[S.lead]}!important}`;
+  if(S.dir!=='book')c+=`.epub-html,.epub-body,.epub-body *{writing-mode:${S.dir==='v'?'vertical-rl':'horizontal-tb'}!important}`;
+  if(S.ruby==='off')c+='rt,rp{display:none!important}';
+  over.replaceSync(c);
+}
+const clip=el('div',{className:'clip'}),flow=el('div');clip.append(flow);sr.append(clip);
+
+function layout(){
+  sr.querySelector('.nx')?.remove();
+  document.documentElement.style.fontSize=(B.spine[ch].fixed?16:S.size)+'px';
+  const st=$('stage'),SW=st.clientWidth,SH=st.clientHeight,h=$('host').style,s=B.spine[ch];
+  flow.removeAttribute('style');clip.removeAttribute('style');clip.className='clip';clip.scrollTo(0,0);
+  if(s.fixed){
+    let v=cur.vp;const svg=cur.D.querySelector('svg[viewBox]'),im=cur.D.querySelector('img');
+    if(!v&&svg){const b=svg.viewBox.baseVal;if(b?.width)v=[b.width,b.height]}if(!v&&im?.naturalWidth)v=[im.naturalWidth,im.naturalHeight];v=v||[800,1200];
+    const k=Math.min(SW/v[0],SH/v[1]);h.cssText+=`;left:0;top:0;width:${SW}px;height:${SH}px`;clip.classList.add('fx');
+    clip.style.cssText=`--fw:${v[0]}px;--fh:${v[1]}px`;flow.style.cssText=`position:absolute;left:${(SW-v[0]*k)/2}px;top:${(SH-v[1]*k)/2}px;width:${v[0]}px;height:${v[1]}px;transform-origin:0 0;transform:scale(${k})`;
+    L={fx:true,rtl:B.rtl};pages=1;return;
+  }
+  const q={slim:.03,mid:.06,wide:.12}[S.margin],mx=Math.max({slim:12,mid:24,wide:36}[S.margin],Math.round(SW*q)),my={slim:4,mid:14,wide:36}[S.margin];
+  let W=SW-mx*2,H=SH-my*2;
+  const g1=getComputedStyle(cur.H),g2=getComputedStyle(cur.D),vert=/^(vertical|tb)/.test(g1.writingMode)||/^(vertical|tb)/.test(g2.writingMode),wm=vert?(/^vertical/.test(g1.writingMode)?g1.writingMode:/^vertical/.test(g2.writingMode)?g2.writingMode:'vertical-rl'):'horizontal-tb',rtlText=g2.direction==='rtl';
+  const scroll=S.flow==='scroll',two=!vert&&!scroll&&!rtlText&&W>=S.size*50,G=Math.max(40,mx);
+  if(vert)H=Math.min(H,S.size*52);else if(!two)W=Math.min(W,S.size*42);else W=Math.min(W,S.size*88);
+  W=Math.floor(W);H=Math.floor(H);if(two)W-=(W-G)%2;
+  if(scroll){if(vert)W=SW;else H=SH}
+  h.left=Math.floor((SW-W)/2)+'px';h.top=Math.floor((SH-H)/2)+'px';h.width=W+'px';h.height=H+'px';
+  const cw=two?(W-G)/2:W;h.setProperty('--pw',(scroll&&vert?W-mx*2:cw)+'px');h.setProperty('--ph',H+'px');
+  L={vert,scroll,G,W,H,step:(vert?H:W)+G,lr:wm==='vertical-lr',rtl:S.dir==='h'?rtlText:vert?wm!=='vertical-lr':B.rtl};
+  if(scroll){clip.classList.add('s');clip.style.writingMode=wm;flow.style.cssText=`writing-mode:${wm};${vert?`height:100%;padding:0 ${mx}px`:'padding:16px 0 48px'}`;pages=1;page=0;const n=nextCh(1);if(n>=0)flow.append(el('button',{className:'nx',textContent:'次の章へ',onclick:()=>load(n,{})}));return}
+  clip.style.clipPath=vert?'inset(0 -14px)':'inset(-6px 0)';
+  flow.style.cssText=`writing-mode:${wm};width:${W}px;height:${H}px;column-width:${vert?H:cw}px;column-gap:${G}px;column-fill:auto`;
+  pages=Math.max(1,Math.ceil(((vert?flow.scrollHeight:flow.scrollWidth)+G-2)/L.step));
+}
+/* 文字の番号 <-> ページ */
+function rectAt(o){
+  let a=0,z=nodes.length-1;while(a<z){const m=(a+z+1)>>1;nodes[m].o<=o?a=m:z=m-1}
+  const r=document.createRange();
+  for(let i=a,t=0;i<nodes.length&&t<400;i++,t++){const n=nodes[i].n;let k=i===a?o-nodes[i].o:0;const m=/\S/.exec(n.data.slice(k));if(!m)continue;k+=m.index;r.setStart(n,k);r.setEnd(n,k+1);const q=r.getClientRects()[0];if(q&&(q.width||q.height))return q}
+  return null;
+}
+function along(q){ // ページ番号、またはスクロール時は画面の先頭からの距離
+  if(L.scroll){const c=clip.getBoundingClientRect();return L.vert?(L.lr?q.right-c.left:c.right-q.left):q.bottom-c.top}
+  const f=flow.getBoundingClientRect();return Math.floor((L.vert?q.top-f.top:q.left-f.left)/L.step+.001);
+}
+function firstChar(){if(!nodes.len||L.fx)return 0;const goal=L.scroll?1:page;let a=0,z=nodes.len;while(a<z){const m=(a+z)>>1,q=rectAt(m);if(q&&along(q)<goal)a=m+1;else if(!q)z=m;else z=m}return Math.min(a,nodes.len-1)}
+function show(p){page=Math.max(0,Math.min(pages-1,p));if(!L.fx&&!L.scroll)flow.style.transform=L.vert?`translateY(${-page*L.step}px)`:`translateX(${-page*L.step}px)`}
+const sMax=()=>L.vert?clip.scrollWidth-clip.clientWidth:clip.scrollHeight-clip.clientHeight,sPos=()=>L.vert?Math.abs(clip.scrollLeft):clip.scrollTop,sTo=v=>{L.vert?clip.scrollLeft=L.lr?v:-v:clip.scrollTop=v};
+function goRect(q){if(!q)return;if(L.scroll){const c=clip.getBoundingClientRect();sTo(sPos()+(L.vert?(L.lr?q.left-c.left:c.right-q.right):q.top-c.top)-24)}else if(!L.fx)show(along(q))}
+function place(t={}){
+  if(L.fx)return show(0);
+  if(t.end)return L.scroll?sTo(sMax()):show(pages-1);
+  if(t.frag){const e=sr.getElementById(t.frag);if(e){const q=e.getClientRects()[0];if(q)return goRect(q);}}
+  if(t.o>0&&nodes.len)return goRect(rectAt(t.o));
+  if(t.f>0)return L.scroll?sTo(sMax()*t.f):show(Math.min(pages-1,Math.floor(t.f*pages)));
+  if(L.scroll)sTo(0);else show(0);
+}
+const inCh=()=>L.scroll?(sMax()>4?sPos()/sMax():1):L.fx?1:pages>1?page/(pages-1):1;
+function here(){const o=firstChar();return{i:ch,o,f:L.scroll?inCh():page/pages}}
+let pos=null;
+function after(save=true){
+  if(!B)return;pos=here();const s=B.spine[ch],lastCh=nextCh(1)<0;let p=s.from+s.part*(L.fx?(lastCh?1:0):inCh());if(lastCh&&inCh()>.995)p=1;
+  $('pg').textContent=L.fx?`${ch+1} / ${B.spine.length}`:L.scroll?'':`章の ${page+1} / ${pages}`;$('pct').textContent=Math.round(p*100)+'%';$('seek').value=Math.round(p*1000);$('seek').classList.toggle('r',!!L.rtl);
+  $('bMark').setAttribute('aria-pressed',!!markHere());$('stage').scrollTo(0,0);
+  if(save){M.pos=pos;M.prog=p;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
+}
+const saveNow=()=>{clearTimeout(saveT);if(!M)return;if(M.id==='sample'){mem.meta.set('sample',M);const{cover,...m}=M;ls.set('epub-sample',m)}else putMeta(M)};
+async function load(i,t){
+  const k=++token,b=B;busy=true;
+  try{const c=await buildChapter(b,i);if(k!==token||B!==b)return;
+    cur=c;ch=i;CSS.highlights?.delete('hit');flow.replaceChildren(c.H);sr.adoptedStyleSheets=[base,...c.sheets,...(b.spine[i].fixed?[]:[over])];nodes=textNodes(c.D);
+    layout();place(t);
+    const ims=[...c.D.querySelectorAll('img')].filter(x=>!x.complete||!x.naturalWidth);
+    const waits=[...ims.map(x=>x.decode().catch(()=>{})),...(S.font==='book'?b.fonts.map(f=>f.p):[])];
+    if(waits.length){await Promise.race([Promise.all(waits),new Promise(r=>setTimeout(r,4000))]);if(k!==token||B!==b)return;layout();place(t)}
+    after();
+  }catch(e){console.error(e);if(k===token)toast('このページを表示できませんでした。'+e.message)}
+  finally{if(k===token)busy=false}
+}
+const nextCh=d=>{for(let i=ch+d;i>=0&&i<B.spine.length;i+=d)if(B.spine[i].linear)return i;return-1};
+function turn(d){
+  if(!B||busy)return;$('back').hidden=true;
+  if(L.scroll){const v=sPos(),m=sMax();if(d>0?v<m-4:v>4){sTo(Math.max(0,Math.min(m,v+d*(L.vert?clip.clientWidth:clip.clientHeight)*.88)));return}}
+  else if(page+d>=0&&page+d<pages){show(page+d);return after()}
+  const n=nextCh(d);if(n<0)return toast(d>0?'ここで本は終わりです。':'本の最初のページです。',2000);
+  load(n,d>0?{}:{end:true});
+}
+async function go(i,t={},remember=true){if(i<0)return;if(remember){stack=[pos];$('back').hidden=false}if(i===ch&&cur){place(t);after()}else await load(i,t)}
+$('back').onclick=()=>{const p=stack.pop();$('back').hidden=true;if(p)go(p.i,p,false)};
+const relayout=()=>{if(!B||!cur)return;const p=pos;applyStyle();layout();place(p);after(false);pos=p};
+async function openId(id){
+  let step='保存した本の読み出し';
+  try{toast('本を開いています',0);
+    const blob=id==='sample'?null:await getFile(id);if(id!=='sample'&&!blob)throw Error('この本のファイルが見つかりません。もう一度「本を開く」から選んでください。');
+    step='本の中身の解析';const b=blob?await openAny(blob,mem.meta.get(id)?.title||''):await openBook(memZip(SAMPLE));
+    B=b;M=mem.meta.get(id)||sampleMeta();if(b.images)b.rtl=M.rtl??true;M.opened=Date.now();M.marks??=[];cur=null;stack=[];$('back').hidden=true;
+    $('shelf').hidden=true;$('reader').hidden=false;$('reader').classList.remove('quiet');$('rtitle').textContent=b.title;applyStyle();$('toast').hidden=true;
+    const p=M.pos&&M.pos.i<b.spine.length?M.pos:{i:Math.max(0,b.spine.findIndex(s=>s.linear))};await load(p.i,p);$('stage').focus({preventScroll:true});
+    const ns=M.notes?.length?M.notes:b.notes;b.notes=ns;if(ns.length&&!M.noted){M.noted=true;saveNow();toast('壊れた部分がある本です。'+ns.join(' '),8000)}
+  }catch(e){console.error(e);if(B&&!cur)closeBook();$('toast').hidden=true;const m=mem.meta.get(id);
+    showFail([/[ぁ-ん]/.test(e.message)?e.message:`「${step}」で失敗しました。もう一度「本を開く」から同じファイルを選ぶと、直ることがあります。`],[`本: ${m?.title} (${id})`,`段階: ${step}`,`エラー: ${e.name}: ${e.message}`,`版: ${VER}`,`ブラウザ: ${navigator.userAgent}`].join('\n'))}
+}
+function closeBook(){
+  if(!B)return;saveNow();token++;busy=false;const b=B;B=null;panel();for(const u of b.urls.values())u.then(URL.revokeObjectURL).catch(()=>{});b.fonts.forEach(f=>f.f&&document.fonts.delete(f.f));
+  flow.replaceChildren();cur=null;nodes=[];M=null;$('reader').hidden=true;$('shelf').hidden=false;applyStyle();shelf();
+}
+$('home').onclick=closeBook;
+
+/* 操作 */
+let dn=null;const stage=$('stage');
+stage.addEventListener('pointerdown',e=>{dn=e.isPrimary?{x:e.clientX,y:e.clientY,t:Date.now()}:null});
+stage.addEventListener('pointercancel',()=>dn=null);
+stage.addEventListener('pointerup',e=>{
+  if(!dn)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y,dt=Date.now()-dn.t;dn=null;
+  if(!$('panel').hidden){panel();return}
+  if(String(getSelection())||(sr.getSelection&&String(sr.getSelection()||'')))return;
+  if(e.composedPath().some(n=>/^(a|audio|video|summary|button)$/.test(n.localName)&&(n.localName!=='a'||n.hasAttribute('href'))))return;
+  const f=L.rtl?-1:1;
+  if(!L.scroll&&e.pointerType!=='mouse'&&Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.3&&dt<800)return turn(dx<0?f:-f);
+  if(Math.hypot(dx,dy)>10||dt>500)return;
+  const r=stage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;x<.3?turn(-f):x>.7?turn(f):$('reader').classList.toggle('quiet');
+});
+stage.style.touchAction='pan-x pan-y pinch-zoom';
+sr.addEventListener('click',e=>{const a=e.target.closest?.('a[data-go]');if(!a)return;e.preventDefault();const r=JSON.parse(a.dataset.go),i=B.idx(r.path);if(i>=0)go(i,{frag:r.frag})});
+let wT=0;stage.addEventListener('wheel',e=>{if(e.ctrlKey)return;if(L.scroll){if(L.vert&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();clip.scrollLeft-=(L.lr?-1:1)*e.deltaY}return}e.preventDefault();const d=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX*(L.rtl?-1:1);if(Math.abs(d)<8||Date.now()-wT<280)return;wT=Date.now();turn(d>0?1:-1)},{passive:false});
+let scT;clip.addEventListener('scroll',()=>{if(!L.scroll||!B)return;clearTimeout(scT);scT=setTimeout(()=>{if(L.scroll&&!busy)after()},150)});
+addEventListener('keydown',e=>{
+  if(!B||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){if(!$('panel').hidden)panel();else $('reader').classList.remove('quiet');return}
+  if(!$('panel').hidden||/^(INPUT|BUTTON)$/.test(e.target.tagName)&&(e.target.id==='seek'||e.key===' '))return;
+  const f=L.rtl?-1:1,k={ArrowRight:f,ArrowLeft:-f,ArrowDown:1,ArrowUp:-1,PageDown:1,PageUp:-1,' ':e.shiftKey?-1:1}[e.key];
+  if(k){e.preventDefault();turn(k)}
+});
+$('seek').oninput=()=>$('pct').textContent=Math.round($('seek').value/10)+'%';
+$('seek').onchange=()=>{const v=$('seek').value/1000;let i=B.spine.findLastIndex(s=>s.from<=v);if(i<0)i=0;const s=B.spine[i];go(i,v>=1?{end:true}:{f:(v-s.from)/s.part})};
+const ro=new ResizeObserver(()=>{if(B&&cur&&!busy)relayout()});ro.observe(stage);
+darkQ.addEventListener('change',()=>B&&applyStyle());new MutationObserver(()=>B&&applyStyle()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* しおり */
+const markHere=()=>M?.marks.find(m=>{if(m.i!==ch)return false;if(L.fx)return true;if(!nodes.len)return m.pg===page;const q=rectAt(m.o);if(!q)return false;const a=along(q);return L.scroll?a>=0&&a<(L.vert?clip.clientWidth:clip.clientHeight):a===page});
+const plain=()=>nodes.map(n=>n.n.data).join('');
+$('bMark').onclick=()=>{const m=markHere();if(m)M.marks=M.marks.filter(x=>x!==m);else M.marks.push({i:ch,o:pos.o,f:pos.f,pg:page,p:M.prog,s:plain().slice(pos.o,pos.o+120).replace(/\s+/g,' ').trim().slice(0,44)||(B.images?(ch+1)+'ページ':'絵や写真のページ')});M.marks.sort((a,b)=>a.i-b.i||a.o-b.o);after();toast(m?'しおりをはずしました。':'しおりをはさみました。',1600)};
+
+/* 右のパネル */
+let opener=null;
+function panel(title,fill,from){
+  if(!title){const was=!$('panel').hidden;$('panel').hidden=true;$('pbody').replaceChildren();if(was&&opener)opener.focus({preventScroll:true});return}
+  if(from===opener&&!$('panel').hidden)return panel();
+  opener=from;$('ph').textContent=title;$('pbody').replaceChildren();$('panel').hidden=false;$('pbody').scrollTop=0;fill($('pbody'));if(title!=='検索')$('px').focus({preventScroll:true});
+}
+$('px').onclick=()=>panel();
+const narrow=()=>innerWidth<900;
+$('bToc').onclick=e=>panel('目次',p=>{
+  if(B.notes.length)p.append(el('p',{textContent:B.notes.join(' ')}));
+  let c=-1;B.toc.forEach((t,k)=>{if(t.i<0||t.i>ch)return;if(t.i===ch&&t.frag&&!L.fx){const q=sr.getElementById(t.frag)?.getClientRects()[0];if(q&&along(q)>(L.scroll?200:page))return}if(c<0||t.i>=B.toc[c].i)c=k});
+  B.toc.forEach((t,k)=>{const b=el('button',{className:'li',textContent:t.label,disabled:t.i<0,style:`padding-inline-start:${4+t.d*18}px`,onclick:()=>{panel();go(t.i,{frag:t.frag})}});if(k===c)b.setAttribute('aria-current','true');p.append(el('div',{className:'row'},b))});
+  p.querySelector('[aria-current]')?.scrollIntoView({block:'center'});
+},e.currentTarget);
+const fillMarks=p=>{p.replaceChildren();if(!M.marks.length)return p.append(el('p',{textContent:'しおりはまだありません。読みながら上のしおりの形を押すと、そのページにはさめます。'}));
+  M.marks.forEach(m=>{const x=el('button',{style:'font-size:14px;padding:0 4px',textContent:'はずす',onclick:()=>{M.marks=M.marks.filter(y=>y!==m);after();fillMarks(p)}});p.append(el('div',{className:'row'},el('button',{className:'li',onclick:()=>{panel();go(m.i,m)}},m.s,el('small',{textContent:Math.round(m.p*100)+'%'})),x))})};
+$('bMarks').onclick=e=>panel('しおり',fillMarks,e.currentTarget);
+let lastQ='',fT=0;
+async function chText(b,i){if(b.spine[i].image)return'';if(b.texts[i]==null){const d=parseHtml(await b.text(b.spine[i].path)),y=tags(d,'body')[0];if(y)[...y.querySelectorAll(BAD+',style')].forEach(n=>n.remove());b.texts[i]=y?textNodes(y).map(n=>n.n.data).join(''):''}return b.texts[i]}
+$('bFind').onclick=e=>panel('検索',p=>{
+  const q=el('input',{id:'q',type:'search',value:lastQ,placeholder:'本の中のことば',enterKeyHint:'search'});q.setAttribute('aria-label','探すことば');
+  const out=el('div'),f=el('form',{id:'sf'},q,el('button',{className:'solid',textContent:'探す'}));p.append(f,out);
+  const run=async()=>{const s=q.value.trim();lastQ=s;if(!s)return;const k=++fT,b=B,low=s.toLowerCase(),info=el('p',{textContent:'探しています'});out.replaceChildren(info);let n=0;if(b.images){info.textContent='画像の本は、文字を検索できません。';return}
+    outer:for(let i=0;i<b.spine.length;i++){let t;try{t=await chText(b,i)}catch{continue}if(k!==fT||B!==b)return;const tl=t.toLowerCase();
+      for(let a=tl.indexOf(low);a>=0;a=tl.indexOf(low,a+low.length)){if(++n>200)break outer;const c=x=>x.replace(/\s+/g,' ');
+        out.append(el('div',{className:'row'},el('button',{className:'li',onclick:async()=>{if(narrow())panel();await go(i,{o:a});hit(a,s.length)}},c(t.slice(Math.max(0,a-18),a)),el('mark',{textContent:t.slice(a,a+s.length)}),c(t.slice(a+s.length,a+s.length+36)),el('small',{textContent:Math.round((b.spine[i].from+b.spine[i].part*a/t.length)*100)+'%'}))))}}
+    info.textContent=n>200?'200か所まで表示しています。':n?n+'か所見つかりました。':`「${s}」は見つかりませんでした。`};
+  f.onsubmit=e=>{e.preventDefault();q.blur();run()};q.focus({preventScroll:true});if(lastQ)run();
+},e.currentTarget);
+function hit(o,len){if(!window.Highlight||!CSS.highlights)return;const at=x=>{const n=nodes.findLast(n=>n.o<=x);return[n.n,Math.min(x-n.o,n.n.data.length)]};try{const r=document.createRange();r.setStart(...at(o));const z=at(o+len-1);r.setEnd(z[0],z[1]+1);CSS.highlights.set('hit',new Highlight(r))}catch{}}
+$('bSet').onclick=e=>panel('表示の設定',p=>{
+  const set=(k,v)=>{S[k]=v;ls.set('epub-settings',S);if(k==='deco'){applyStyle();load(ch,pos)}else relayout()};
+  const out=el('output',{textContent:S.size+'px'}),sz=d=>()=>{const v=Math.max(12,Math.min(40,S.size+d));set('size',v);out.textContent=v+'px'};
+  p.append(el('fieldset',{},el('legend',{textContent:'文字の大きさ'}),el('div',{className:'seg'},el('button',{id:'szm',textContent:'小さく',onclick:sz(-2)}),out,el('button',{id:'szp',textContent:'大きく',onclick:sz(2)}))));
+  for(const[k,t,o]of[['theme','背景',{auto:'自動',white:'白',paper:'紙',night:'夜'}],['font','書体',{book:'本のまま',min:'明朝',got:'ゴシック'}],['dir','文字の向き',{book:'本のまま',v:'縦書き',h:'横書き'}],['flow','読み進め方',{page:'ページめくり',scroll:'スクロール'}],['lead','行の間',{book:'本のまま',tight:'せまい',mid:'ふつう',wide:'広い'}],['margin','余白',{slim:'せまい',mid:'ふつう',wide:'広い'}],['ruby','ふりがな',{on:'表示',off:'隠す'}],['deco','本の飾り(崩れるときは「外す」)',{on:'使う',off:'外す'}]]){
+    const g=el('div',{className:'seg'});for(const v in o){const b=el('button',{id:`s-${k}-${v}`,textContent:o[v],onclick:()=>{for(const x of g.children)x.setAttribute('aria-pressed',x===b);set(k,v)}});b.setAttribute('aria-pressed',S[k]===v);g.append(b)}
+    p.append(el('fieldset',{},el('legend',{textContent:t}),g))}
+  if(B.images){
+    p.querySelectorAll('fieldset').forEach(f=>{if(!f.querySelector('#s-theme-auto'))f.remove()});
+    const g=el('div',{className:'seg'});for(const[v,t]of[[true,'右から左(まんが)'],[false,'左から右']]){const b=el('button',{id:v?'d-r':'d-l',textContent:t,onclick:()=>{B.rtl=M.rtl=v;for(const x of g.children)x.setAttribute('aria-pressed',x===b);relayout();saveNow()}});b.setAttribute('aria-pressed',B.rtl===v);g.append(b)}
+    p.prepend(el('fieldset',{},el('legend',{textContent:'めくる向き(この本だけ)'}),g));
+  }else if(B.spine[ch].fixed)p.prepend(el('p',{textContent:'この本はページの形が決まっているため、文字の設定は変わりません。'}));
+},e.currentTarget);
+
+/* 起動 */
+addEventListener('pagehide',()=>B&&saveNow());document.addEventListener('visibilitychange',()=>document.hidden&&B&&saveNow());
+const start=async d=>{await dbReady;
+  if(INNER)$('where').append(' iPad・iPhoneでこの開き方をしているときは、アプリを終了すると本だなが空になります。');
+  else if(db){let ok=false;try{ok=await navigator.storage.persisted()||await navigator.storage.persist()}catch{}$('where').append(ok?' 長く残す設定になっています。':'')}
+  $('where').append(` (${VER})`);if(db){try{(await tx('meta','readonly',s=>s.getAll())).forEach(m=>mem.meta.set(m.id,m));for(const m of mem.meta.values())if(m.cover instanceof Blob){const t=m.cover.type,x=await rescue(m.cover);if(x){m.cover={type:t,buf:x};await putMeta(m)}}}catch(e){console.warn(e)}}else $('where').firstChild.data='このブラウザでは保存が使えないため、ページを閉じると本だなは空になります。';await shelf();if(d?.open)openId(d.open)};
+start({});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
+}
+</script>
+</body>
+</html>
