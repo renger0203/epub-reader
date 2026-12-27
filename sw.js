@@ -1,5 +1,5 @@
 // 電波がなくても開けるように、アプリ本体だけを端末に控えておく(本はここでは扱わない)
-const CACHE = 'epub-reader-7';
+const CACHE = 'epub-reader-8';
 const FILES = ['./', 'unrar-worker.js', 'manifest.webmanifest', 'icon6-180.png', 'icon6-192.png', 'icon6-512.png'];
 
 self.addEventListener('install', e => {
