@@ -59,21 +59,30 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <style>
   #lib{padding-block:32px calc(64px + var(--sb))}
   #lib>div:first-child{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-bottom:20px}
-  #lib h2{font-size:20px;margin:0}#lib .note{color:var(--sub);font-size:14px;margin:0}
-  #books{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:28px 20px;list-style:none;margin:0;padding:0}
-  #books .t{font-weight:600;line-height:1.4;margin:12px 0 2px;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-  #books .a{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #lib h2{font-size:20px;margin:0}#lib .note{color:var(--sub);font-size:14px;margin:0}#lib>div:first-child .note{flex-basis:100%}
+  #choose,#allback,#away summary{color:var(--key);font-weight:600;font-size:15px}#choose{padding:0 4px 0 16px;text-align:end}
+  #away{margin-top:40px;border-top:1px solid var(--line);padding-top:8px}#away summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:17px;list-style:none}#away summary::-webkit-details-marker{display:none}#away summary::before{content:"";width:8px;height:8px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 4px}#away[open] summary::before{transform:rotate(45deg)}
+  #allback{padding:0;margin-bottom:12px}#awayb .cover{opacity:.72}
+  .pick .f button,.pick #away,.pick #choose{visibility:hidden}.pick #now{opacity:.35}.pick #books .cover{outline-offset:3px}.pick #books .cover[aria-pressed=true]{outline:4px solid var(--key)}
+  .tick{display:none;position:absolute;right:8px;top:8px;width:32px;height:32px;border-radius:50%;background:#0006;border:2px solid #fff;color:#fff;z-index:1}.pick .tick{display:block}.pick [aria-pressed=true] .tick{background:#2447d8}.tick svg{visibility:hidden;width:20px;height:20px;margin:4px;stroke-width:3}.pick [aria-pressed=true] .tick svg{visibility:visible}
+  #act{position:fixed;left:0;right:0;bottom:0;z-index:4;background-color:var(--bg);border-top:1px solid var(--line);box-shadow:0 -4px 20px #0002;padding:8px max(5vw,16px) calc(8px + var(--sb))}#act>div{max-width:1088px;margin:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}#act p{margin:0 auto 0 0;font-weight:600;white-space:nowrap}@media(max-width:480px){#act p{flex-basis:100%}#act button{flex:1 0 auto}}#act button{padding:0 14px;font-weight:600;white-space:nowrap}#act button:disabled{opacity:.4;cursor:default}#actout{background:var(--key);color:var(--onkey)}#actdel{color:light-dark(#b3171d,#ff9c9c);border:1px solid currentColor}#actdel.sure{background:#b3171d;color:#fff}
+  .pick #lib{padding-bottom:calc(150px + var(--sb))}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:28px 20px;list-style:none;margin:0;padding:0}
+  .grid .t{font-weight:600;line-height:1.4;margin:12px 0 2px;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .grid .a{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bar{height:4px;background:var(--line);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;background:var(--key);border-radius:2px}
-  #books .f{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub)}
-  #books .del{font-size:13px;padding:0 4px;text-align:end}#books .del.sure{color:light-dark(#b3171d,#ff9c9c);font-weight:700}
+  .grid .f{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub)}
+  .grid .f span{margin-inline-end:auto}.grid .f button{font-size:13px;padding:0 4px;text-align:end;white-space:nowrap}.grid .del.sure{color:light-dark(#b3171d,#ff9c9c);font-weight:700}
   #drop{position:fixed;inset:0;z-index:9;background:#ffc91fee;color:#1b1b1f;display:grid;place-items:center;font:600 28px var(--min);pointer-events:none}
   </style>
   <section id="lib" class="wrap">
-    <div><h2>本だな</h2><p class="note" id="where">EPUB・RAR・CBR・ZIP・CBZを読めます。本と読んだ位置は、この端末の中だけに保存されます。</p></div>
-    <ul id="books"></ul>
+    <div><h2>本だな</h2><button id="choose">選ぶ</button><p class="note" id="where">EPUB・RAR・CBR・ZIP・CBZを読めます。本と読んだ位置は、この端末の中だけに保存されます。</p></div>
+    <ul id="books" class="grid"></ul>
+    <details id="away" hidden><summary id="awayh"></summary><p class="note">本だなから外した本です。中身・読んだ位置・しおりは残っています。</p><button id="allback">すべて戻す</button><ul id="awayb" class="grid"></ul></details>
   </section>
   </div>
 </main>
+<div id="act" role="toolbar" aria-label="選んだ本の操作" hidden><div><p id="actn" aria-live="polite"></p><button id="actall">すべて選ぶ</button><button id="actout">外す</button><button id="actdel">削除</button><button id="actx">やめる</button></div></div>
 <input type="file" id="file" multiple hidden aria-label="本のファイルを選ぶ">
 <div id="drop" hidden>ここに置いて開く</div>
 
@@ -137,7 +146,7 @@ dialog div{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}dialog 
 {
 const $=id=>document.getElementById(id);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
-let toastT;const toast=(m,ms=4500)=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);if(ms)toastT=setTimeout(()=>$('toast').hidden=true,ms)};
+let toastT;const toast=(m,ms=4500,act)=>{$('toast').textContent=m;if(act)$('toast').append(el('button',{textContent:act[0],style:'color:#ffd84d;font-weight:700;margin:-8px -8px -8px 8px;padding:0 10px',onclick:()=>{$('toast').hidden=true;act[1]()}}));$('toast').hidden=false;clearTimeout(toastT);if(ms)toastT=setTimeout(()=>$('toast').hidden=true,ms)};
 
 /* ---------- ZIP(EPUBの中身)を読む。壊れていても、読めるところまで取り出す ---------- */
 const CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[i]=c>>>0}return u=>{let c=~0;for(let i=0;i<u.length;i++)c=t[(c^u[i])&255]^(c>>>8);return~c>>>0}})();
@@ -421,7 +430,7 @@ const tx=(st,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(st,mode),q=f(
 const putMeta=async m=>{mem.meta.set(m.id,m);if(db)await tx('meta','readwrite',s=>s.put(m)).catch(()=>{})};
 /* iPad・iPhoneでは、保存したBlob(ファイルの形のデータ)が後から読めなくなることがある。
    そのため本は4MBずつの生データに分けて保存し、読むときは必要な部分だけ取り出す */
-const PART=4194304,VER='12/27 第6版',INNER=(()=>{try{return self!==top}catch{return true}})();
+const PART=4194304,VER='12/27 第7版',INNER=(()=>{try{return self!==top}catch{return true}})();
 const wipe=id=>tx('file','readwrite',s=>{s.delete(IDBKeyRange.bound(id+'#',id+'#\uffff'));return s.delete(id)});
 const partKey=(id,i)=>id+'#'+String(i).padStart(6,'0');
 async function store(id,blob){
@@ -466,29 +475,57 @@ const SAMPLE={
 's.css':'html{writing-mode:vertical-rl}body{line-height:1.9}h1{font-size:1.5em;margin:0 0 0 1.5em;font-weight:600}p{margin:0;text-indent:1em}',
 'a.xhtml':X('一','<h1>一 ページをめくる</h1><p>これは、使い方をかねた<ruby>見本<rt>みほん</rt></ruby>の本です。日本語の小説と同じように、<ruby>縦書<rt>たてが</rt></ruby>きで右から左へと進みます。</p><p>画面の左のほうを軽く押すと次のページへ、右のほうを押すと前のページへ戻ります。指で横になでても、めくることができます。横書きの本では、右が「次」になります。</p><p>パソコンでは、矢印キーやスペースキー、マウスのホイールも使えます。</p><p>画面のまんなかを押すと、上と下のボタンが消えて、文章だけになります。もう一度押すと戻ります。</p><p>下のつまみを動かすと、本の中を大きく移動できます。上の「目次」からは、読みたい章へまっすぐ行けます。</p>'),
 'b.xhtml':X('二','<h1>二 読みやすくする</h1><p>右上の「あ」を押すと、文字の大きさ、<ruby>書体<rt>しょたい</rt></ruby>、行の間、余白、背景の色を変えられます。夜に読むときは、背景を「夜」にすると、まぶしさがやわらぎます。</p><p>縦書きの本を横書きに、横書きの本を縦書きに変えることもできます。どちらに変えても、読んでいた場所はそのままです。</p><p>ふりがなは、表示したり、隠したりできます。</p><p>しおりは何枚でもはさめます。上のしおりの形を押すと、そのページにはさまり、もう一度押すとはずれます。</p><p>ことばを探したいときは、虫めがねを押してください。本の最初から最後までを調べて、見つかった場所を並べます。たとえば「しおり」で探すと、このページが見つかります。</p>'),
-'c.xhtml':X('三','<h1>三 自分の本を開く</h1><p>本だなに戻って「本を開く」を押し、<ruby>EPUB<rt>イーパブ</rt></ruby>のファイルを選んでください。画像を集めたRARやZIPも、そのまま本として読めます。パソコンでは、ファイルを画面に落としても開けます。</p><p>一度開いた本は本だなに並び、次からは表紙を押すだけで続きから読めます。</p><p>本のファイルが外へ送られることはありません。この端末のブラウザの中だけに保存されます。そのため、ブラウザのデータを消すと本だなも空になります。元のファイルは、消さずに取っておいてください。</p><p>電子書籍のお店で買った本には、コピーを防ぐ<ruby>鍵<rt>かぎ</rt></ruby>がかかっていることがあります。鍵のかかった本は、ここでは開けません。</p><p>それでは、よい読書を。</p>')};
+'c.xhtml':X('三','<h1>三 自分の本を開く</h1><p>本だなに戻って「本を開く」を押し、<ruby>EPUB<rt>イーパブ</rt></ruby>のファイルを選んでください。画像を集めたRARやZIPも、そのまま本として読めます。パソコンでは、ファイルを画面に落としても開けます。</p><p>一度開いた本は本だなに並び、次からは表紙を押すだけで続きから読めます。読み終えた本は「外す」でしまえます。</p><p>本のファイルが外へ送られることはありません。この端末のブラウザの中だけに保存されます。そのため、ブラウザのデータを消すと本だなも空になります。元のファイルは、消さずに取っておいてください。</p><p>電子書籍のお店で買った本には、コピーを防ぐ<ruby>鍵<rt>かぎ</rt></ruby>がかかっていることがあります。鍵のかかった本は、ここでは開けません。</p><p>それでは、よい読書を。</p>')};
 
 /* ---------- 本だな ---------- */
 let coverUrls=[];
 const hue=['#2f4b8f','#8c2f39','#4b3a63','#1f6170','#7a4a21','#3b3b44'];
 function cover(m,tag='div'){const c=el(tag,{className:'cover'}),plain=()=>{let h=0;for(const x of m.title)h=(h*31+x.codePointAt(0))>>>0;c.style.background=hue[h%hue.length];c.replaceChildren(el('b',{textContent:m.title}))};if(m.cover){const u=URL.createObjectURL(unpackImg(m.cover));coverUrls.push(u);c.append(el('img',{src:u,alt:'',onerror:()=>c.isConnected&&plain()}))}else plain();return c}
+const keepMeta=async m=>{if(m.id==='sample'){mem.meta.set('sample',m);const{cover,...x}=m;ls.set('epub-sample',x)}else await putMeta(m)};
 const sampleMeta=()=>({id:'sample',title:'はじめての一冊',author:'使い方の見本',added:0,opened:0,prog:0,marks:[],...ls.get('epub-sample')});
+let picking=false,shown=[];const sel=new Set();
+const erase=async ms=>{for(const m of ms){if(m.id==='sample'){ls.set('epub-nosample',1);mem.meta.delete('sample')}else await drop(m.id)}};
+async function putAway(ms,away){
+  for(const m of ms){m.away=away;await keepMeta(m)}
+  await shelf();
+  if(away)toast(ms.length>1?ms.length+'冊を本だなから外しました。':'本だなから外しました。',6000,['元に戻す',()=>putAway(ms,false)]);else toast(ms.length>1?ms.length+'冊を本だなに戻しました。':'本だなに戻しました。',2500);
+}
+/* 1回目で確認の文に変わり、4秒以内にもう一度押すと実行する */
+function twice(b,ask,run){let t;const plain=b.textContent,label=b.getAttribute('aria-label');const back=()=>{clearTimeout(t);b.classList.remove('sure');b.textContent=plain;if(label)b.setAttribute('aria-label',label)};
+  b.onclick=()=>{if(b.classList.contains('sure')){back();return run()}b.classList.add('sure');b.textContent=ask();b.removeAttribute('aria-label');t=setTimeout(back,4000)};b.back=back;return b}
+function tile(m){
+  const c=cover(m,'button'),p=Math.round(m.prog*100),b=(cls,t,l)=>{const x=el('button',{className:cls,textContent:t});x.setAttribute('aria-label',m.title+l);return x};
+  c.setAttribute('aria-label',m.title+'を開く');c.onclick=()=>{if(!picking||m.away)return openId(m.id);sel.has(m.id)?sel.delete(m.id):sel.add(m.id);marks()};
+  if(!m.away){c.dataset.id=m.id;c.insertAdjacentHTML('beforeend','<span class="tick"><svg class="i"><path d="M4 12l6 6L20 6"/></svg></span>')}
+  const mv=m.away?b('out','戻す','を本だなに戻す'):b('out','外す','を本だなから外す');mv.onclick=()=>putAway([m],!m.away);
+  const d=twice(b('del','削除','を削除'),()=>'本当に削除',async()=>{await erase([m]);await shelf()});
+  return el('li',{},c,el('div',{className:'t',textContent:m.title}),el('div',{className:'a',textContent:m.author||(m.images?'画像の本':'著者の記載なし')}),el('div',{className:'bar'},el('i',{style:`width:${p}%`})),el('div',{className:'f'},el('span',{textContent:p+'%'}),mv,d));
+}
 async function shelf(){
   coverUrls.forEach(URL.revokeObjectURL);coverUrls=[];
-  let ms=[...mem.meta.values()];if(!ls.get('epub-nosample'))ms.push(mem.meta.get('sample')||sampleMeta());
+  let ms=[...mem.meta.values()];if(!ls.get('epub-nosample')){if(!mem.meta.has('sample'))mem.meta.set('sample',sampleMeta());ms.push(mem.meta.get('sample'))}
   ms=[...new Map(ms.map(m=>[m.id,m])).values()].sort((a,b)=>Math.max(b.opened,b.added)-Math.max(a.opened,a.added));
-  const m=ms[0],now=$('now');now.replaceChildren();
+  const put=ms.filter(m=>m.away);shown=ms.filter(m=>!m.away);
+  const m=shown[0],now=$('now');now.replaceChildren();
   if(m){const go=el('button',{className:'go',id:'resume',textContent:m.prog>0?'続きから読む':'読みはじめる',onclick:()=>openId(m.id)}),c=cover(m,'button');c.setAttribute('aria-label',m.title+'を開く');c.onclick=()=>openId(m.id);
     now.append(el('div',{},el('h2',{textContent:m.title}),el('p',{textContent:[m.author,m.prog>0?Math.round(m.prog*100)+'%まで読みました':''].filter(Boolean).join(' ・ ')}),go),c)}
-  else now.append(el('div',{},el('h2',{textContent:'読みたい本を開きましょう'}),el('p',{textContent:'EPUBやRARのファイルを選ぶと、ここに並びます。'})));
-  $('books').replaceChildren(...ms.map(m=>{
-    const c=cover(m,'button');c.setAttribute('aria-label',m.title+'を開く');c.onclick=()=>openId(m.id);
-    const d=el('button',{className:'del',textContent:'削除'});d.setAttribute('aria-label',m.title+'を本だなから削除');let t;
-    d.onclick=async()=>{if(!d.classList.contains('sure')){d.classList.add('sure');d.textContent='本当に削除';d.removeAttribute('aria-label');t=setTimeout(()=>{d.classList.remove('sure');d.textContent='削除'},4000);return}clearTimeout(t);if(m.id==='sample'){ls.set('epub-nosample',1);mem.meta.delete('sample')}else await drop(m.id);shelf()};
-    const p=Math.round(m.prog*100);
-    return el('li',{},c,el('div',{className:'t',textContent:m.title}),el('div',{className:'a',textContent:m.author||(m.images?'画像の本':'著者の記載なし')}),el('div',{className:'bar'},el('i',{style:`width:${p}%`})),el('div',{className:'f'},el('span',{textContent:p+'%'}),d));
-  }));
+  else now.append(el('div',{},el('h2',{textContent:'読みたい本を開きましょう'}),el('p',{textContent:put.length?'本はすべて「しまった本」に入っています。下から戻せます。':'EPUBやRARのファイルを選ぶと、ここに並びます。'})));
+  $('books').replaceChildren(...shown.map(tile));$('choose').hidden=!shown.length;
+  $('away').hidden=!put.length;$('awayh').textContent=`しまった本(${put.length}冊)`;$('awayb').replaceChildren(...put.map(tile));$('allback').onclick=()=>putAway(put,false);
+  if(picking)marks();
 }
+function marks(){
+  for(const id of sel)if(!shown.some(m=>m.id===id))sel.delete(id);
+  for(const c of $('books').querySelectorAll('.cover')){const m=shown.find(m=>m.id===c.dataset.id);if(picking){c.setAttribute('aria-pressed',sel.has(m.id));c.setAttribute('aria-label',m.title+'を選ぶ')}else{c.removeAttribute('aria-pressed');c.setAttribute('aria-label',m.title+'を開く')}}
+  $('actn').textContent=sel.size?sel.size+'冊を選択中':'本を押して選んでください';$('actout').disabled=$('actdel').disabled=!sel.size;$('actall').textContent=sel.size===shown.length?'選択を解除':'すべて選ぶ';$('actdel').back?.();
+}
+const pick=on=>{picking=on;sel.clear();$('shelf').classList.toggle('pick',on);$('act').hidden=!on;$('now').inert=$('away').inert=on;$('toast').hidden=true;marks()};
+const chosen=()=>shown.filter(m=>sel.has(m.id));
+$('choose').onclick=()=>pick(!picking);$('actx').onclick=()=>{pick(false);$('choose').focus({preventScroll:true})};
+$('actall').onclick=()=>{const all=sel.size===shown.length;sel.clear();if(!all)shown.forEach(m=>sel.add(m.id));marks()};
+$('actout').onclick=()=>{const ms=chosen();pick(false);putAway(ms,true)};
+twice($('actdel'),()=>`本当に${sel.size}冊を削除`,async()=>{const ms=chosen();pick(false);await erase(ms);await shelf();toast(ms.length+'冊を削除しました。',2500)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&picking)pick(false)});
 async function thumb(blob){try{const b=await createImageBitmap(blob),k=Math.min(1,540/b.width),c=el('canvas',{width:Math.round(b.width*k),height:Math.round(b.height*k)});c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return await new Promise(r=>c.toBlob(x=>r(x||blob),'image/jpeg',.85))}catch{return blob}}
 /* 1つのファイルを本だなへ。中にEPUBや別の書庫があれば、それぞれを1冊として取り込む */
 async function take(f,out,depth=0){
@@ -511,10 +548,10 @@ async function diagnose(f,z,e){let h='';try{h=[...new Uint8Array(await f.slice(0
   return[`ファイル: ${f.name} (${f.size}バイト)`,`先頭: ${h}`,`エラー: ${e?.message||e}`,z?`中身: ${z.names.length}件 / ${z.log.join('、')||'一覧は正常'} / 壊れた項目 ${z.bad.size}件`:'中身: 開けず',...(z?z.names.slice(0,40).map(n=>`  ${n} (${z.size(n)})`):[]),`版: ${VER}`,`ブラウザ: ${navigator.userAgent}`,''].join('\n')}
 function showFail(errs,info){$('failm').textContent=errs.join('\n');$('faili').textContent=info;$('failc').textContent='情報をコピー';$('fail').showModal()}
 async function addFiles(fs){
-  fs=[...fs];if(!fs.length)return;const out={ids:[],errs:[],kept:true};
+  fs=[...fs];if(!fs.length)return;if(picking)pick(false);const out={ids:[],errs:[],kept:true};
   for(const f of fs){toast(`「${f.name}」を読み込んでいます`,0);out.zip=null;try{await take(f,out)}catch(e){console.error(e);out.errs.push(fs.length>1?f.name+': '+e.message:e.message);out.info=(out.info||'')+await diagnose(f,out.zip,e)}}
   $('toast').hidden=true;await shelf();
-  if(out.errs.length)showFail(out.errs,out.info||'');else if(!out.kept)toast('本を開けましたが、このブラウザには保存できませんでした。閉じると本だなから消えます。',8000);else if(out.ids.length>1)toast(out.ids.length+'冊を本だなに入れました。');
+  if(out.errs.length)showFail(out.errs,out.info||'');else if(!out.kept)toast('本を開けましたが、このブラウザには保存できませんでした。閉じると本だなから消えます。',8000);else if(out.ids.length>1){const n=out.ids.filter(i=>mem.meta.get(i)?.away).length;toast(out.ids.length+'冊を取り込みました。'+(n?`そのうち${n}冊は「しまった本」に入っています。`:''))}
   if(out.ids.length===1&&!out.errs.length)openId(out.ids[0]);
 }
 $('pick').onclick=()=>{$('file').value='';$('file').click()};
@@ -616,7 +653,7 @@ function after(save=true){
   $('bMark').setAttribute('aria-pressed',!!markHere());$('stage').scrollTo(0,0);
   if(save){M.pos=pos;M.prog=p;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
 }
-const saveNow=()=>{clearTimeout(saveT);if(!M)return;if(M.id==='sample'){mem.meta.set('sample',M);const{cover,...m}=M;ls.set('epub-sample',m)}else putMeta(M)};
+const saveNow=()=>{clearTimeout(saveT);if(M)keepMeta(M)};
 async function load(i,t){
   const k=++token,b=B;busy=true;
   try{const c=await buildChapter(b,i);if(k!==token||B!==b)return;
