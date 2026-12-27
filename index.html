@@ -5,20 +5,24 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; font-src blob: data:; connect-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon6-192.png">
+<link rel="apple-touch-icon" href="icon6-180.png">
 <meta name="apple-mobile-web-app-title" content="EPUBリーダー">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffc91f">
 <title>EPUBリーダー</title>
 <meta name="claude:search" content="ブラウザだけで動く電子書籍ビューア。EPUBのほか、RAR・CBR・ZIP・CBZに入った画像(まんがなど)をそのまま本として読める。ファイルを選ぶと黄色い本だなに並び、縦書き・横書きのページめくり、目次、しおり、本文検索、文字サイズや背景色の切り替えができる。壊れたEPUBも、読める部分を拾って表示する。An EPUB reader and comic book (CBR / CBZ / RAR) viewer with vertical Japanese text, a bookshelf, bookmarks and search.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 /* 文庫本の本だな: 山吹の面 + 白 + 群青のアクセント。UIはすべてpx(remは本文の文字サイズ用) */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#18181b);--ink:light-dark(#1b1b1f,#ececef);--sub:light-dark(#5b5b63,#a9a9b2);--line:light-dark(#dcdce0,#3a3a41);--band:light-dark(#ffc91f,#e3ab00);--on:#1b1b1f;--key:light-dark(#2447d8,#9db1ff);--onkey:light-dark(#fff,#14141a);--min:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","Noto Serif CJK JP",serif;--got:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans JP","Noto Sans CJK JP",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--got);overflow-x:clip}
+html,body{height:100%;overflow:hidden}
+/* iPadOS・iOS 26以降は、画面の上端に来た中身をぼかす。上端に不透明な帯を固定し、中身はその下だけで動かす */
+:root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+@media (display-mode:standalone) and (pointer:coarse){:root{--st:max(env(safe-area-inset-top,0px),32px)}}
+body{margin:0;background-color:var(--bg);color:var(--ink);font:16px/1.6 var(--got);overflow-x:clip}
 button{font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;cursor:pointer;border-radius:8px;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--key);outline-offset:2px}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
@@ -29,12 +33,14 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 <style>
 .wrap{max-width:1120px;margin:auto;padding-inline:max(5vw,16px)}
-#band{background:var(--band);color:var(--on);padding-block:20px 0}
-#band :focus-visible{outline-color:#1b1b1f}
+#bar{position:fixed;top:0;left:0;right:0;z-index:2;background-color:var(--band);color:var(--on);padding:calc(var(--st) + 12px) 0 8px}
+#scroll{position:fixed;inset:calc(var(--st) + 64px) 0 0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#band{background:var(--band);color:var(--on)}
+#band :focus-visible,#bar :focus-visible{outline-color:#1b1b1f}
 #top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #top h1{font-size:22px;line-height:1.2;margin:0}
 .open{background:var(--on);color:#fff;padding:0 20px;font-weight:600;white-space:nowrap}
-#now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(16px,5vw,64px);align-items:end;padding-top:clamp(24px,5vw,56px)}
+#now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(16px,5vw,64px);align-items:end;padding-top:clamp(12px,3vw,32px)}
 #now h2{font:600 clamp(28px,5.4vw,50px)/1.25 var(--min);margin:0 0 8px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 #now p{margin:0 0 20px}
 #now .go{background:#2447d8;color:#fff;font-weight:600;padding:0 24px;margin-bottom:clamp(24px,5vw,56px)}
@@ -46,13 +52,12 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #now .cover b{font-size:clamp(17px,3.4vw,32px)}
 </style>
 <main id="shelf">
-  <header id="band"><div class="wrap">
-    <div id="top"><h1>EPUBリーダー</h1><button class="open" id="pick">本を開く</button></div>
-    <div id="now"></div>
-  </div></header>
+  <header id="bar"><div class="wrap" id="top"><h1>EPUBリーダー</h1><button class="open" id="pick">本を開く</button></div></header>
+  <div id="scroll">
+  <div id="band"><div class="wrap"><div id="now"></div></div></div>
 
   <style>
-  #lib{padding-block:32px 64px}
+  #lib{padding-block:32px calc(64px + var(--sb))}
   #lib>div:first-child{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-bottom:20px}
   #lib h2{font-size:20px;margin:0}#lib .note{color:var(--sub);font-size:14px;margin:0}
   #books{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:28px 20px;list-style:none;margin:0;padding:0}
@@ -67,6 +72,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
     <div><h2>本だな</h2><p class="note" id="where">EPUB・RAR・CBR・ZIP・CBZを読めます。本と読んだ位置は、この端末の中だけに保存されます。</p></div>
     <ul id="books"></ul>
   </section>
+  </div>
 </main>
 <input type="file" id="file" multiple hidden aria-label="本のファイルを選ぶ">
 <div id="drop" hidden>ここに置いて開く</div>
@@ -77,18 +83,18 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #reader[data-t=night]{--pbg:#151517;--pink:#cfcfd4;--psub:#96969f;--pline:#37373e;--pkey:#9db1ff;color-scheme:dark}
 #reader :focus-visible{outline-color:var(--pkey)}
 #rt,#rb{position:absolute;inset-inline:0;display:flex;align-items:center;padding-inline:8px;transition:opacity .15s}
-#rt{top:0;height:52px;gap:2px}#rb{bottom:0;height:52px;gap:12px;padding-inline:20px;font-size:13px;color:var(--psub);font-variant-numeric:tabular-nums}
+#rt{position:fixed;top:0;height:calc(52px + var(--st));padding-top:var(--st);background-color:var(--pbg);gap:2px}#rb{bottom:var(--sb);height:52px;gap:12px;padding-inline:20px;font-size:13px;color:var(--psub);font-variant-numeric:tabular-nums}
 #rt span{flex:1;text-align:center;font-size:14px;color:var(--psub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:4px}
-.quiet #rt,.quiet #rb{opacity:0;pointer-events:none}
+.quiet #rt>*,.quiet #rb{opacity:0;pointer-events:none}
 #rt button[aria-pressed=true] svg{fill:var(--pkey);stroke:var(--pkey)}
 #seek{flex:1;height:44px;accent-color:var(--pkey);margin:0}#seek.r{direction:rtl}
 #pct{min-width:3em;text-align:end}
-#stage{position:absolute;inset:52px 0;overflow:hidden;outline:none!important}
+#stage{position:absolute;inset:calc(52px + var(--st)) 0 calc(52px + var(--sb));overflow:hidden;outline:none!important}
 #host{position:absolute}
 #back{background:var(--pkey);color:var(--pbg);padding:0 14px;font-weight:600;font-size:14px;white-space:nowrap;min-height:40px}#back:not([hidden])+#pg{display:none}
 #panel{position:absolute;inset:0 0 0 auto;width:min(380px,100%);background:var(--pbg);border-inline-start:1px solid var(--pline);display:flex;flex-direction:column;z-index:3;box-shadow:-8px 0 30px #0003}
-#panel>header{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px 20px;border-bottom:1px solid var(--pline)}#panel h2{font-size:18px;margin:0}
-#pbody{overflow-y:auto;flex:1;padding:12px 20px 32px;overscroll-behavior:contain}
+#panel>header{display:flex;align-items:center;justify-content:space-between;padding:calc(4px + var(--st)) 4px 4px 20px;border-bottom:1px solid var(--pline)}#panel h2{font-size:18px;margin:0}
+#pbody{overflow-y:auto;flex:1;padding:12px 20px calc(32px + var(--sb));overscroll-behavior:contain}
 #pbody .row{display:flex;align-items:center;border-bottom:1px solid var(--pline)}
 #pbody .li{display:block;width:100%;text-align:start;padding:10px 4px;line-height:1.5;border-radius:4px;overflow-wrap:anywhere}
 #pbody .li[aria-current]{color:var(--pkey);font-weight:700}#pbody .li small{display:block;color:var(--psub);font-size:13px;font-weight:400}
@@ -415,7 +421,7 @@ const tx=(st,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(st,mode),q=f(
 const putMeta=async m=>{mem.meta.set(m.id,m);if(db)await tx('meta','readwrite',s=>s.put(m)).catch(()=>{})};
 /* iPad・iPhoneでは、保存したBlob(ファイルの形のデータ)が後から読めなくなることがある。
    そのため本は4MBずつの生データに分けて保存し、読むときは必要な部分だけ取り出す */
-const PART=4194304,VER='12/27 第5版',INNER=(()=>{try{return self!==top}catch{return true}})();
+const PART=4194304,VER='12/27 第6版',INNER=(()=>{try{return self!==top}catch{return true}})();
 const wipe=id=>tx('file','readwrite',s=>{s.delete(IDBKeyRange.bound(id+'#',id+'#\uffff'));return s.delete(id)});
 const partKey=(id,i)=>id+'#'+String(i).padStart(6,'0');
 async function store(id,blob){
@@ -539,7 +545,7 @@ a[href]{color:var(--pkey)}rt{font-size:.5em;user-select:none;-webkit-user-select
 const darkQ=matchMedia('(prefers-color-scheme:dark)');
 const theme=()=>S.theme!=='auto'?S.theme:(document.documentElement.dataset.theme||(darkQ.matches?'dark':'light'))==='dark'?'night':'white';
 function applyStyle(){
-  document.documentElement.style.fontSize=B?S.size+'px':'';const t=theme();$('reader').dataset.t=t;
+  document.documentElement.style.fontSize=B?S.size+'px':'';const t=theme();$('reader').dataset.t=t;document.documentElement.style.backgroundColor=document.body.style.backgroundColor=B?{white:'#fff',paper:'#efe6cf',night:'#151517'}[t]:'';
   $('host').style.setProperty('--bf',S.font==='got'?'var(--got)':'var(--min)');
   let c='';
   if(t!=='white')c+='.epub-html,.epub-body,.epub-body *:not(svg *){color:inherit!important;background-color:transparent!important;border-color:currentColor}.epub-body a[href]{color:var(--pkey)!important}';
