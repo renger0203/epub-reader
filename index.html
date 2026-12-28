@@ -111,6 +111,9 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #rt{position:fixed;top:0;height:calc(52px + var(--st));padding-top:var(--st);background-color:var(--pbg);gap:2px}#rb{bottom:var(--sb);height:52px;gap:12px;padding-inline:20px;font-size:13px;color:var(--psub);font-variant-numeric:tabular-nums}
 #rt span{flex:1;text-align:center;font-size:14px;color:var(--psub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:4px}
 .quiet #rt>*,.quiet #rb{opacity:0;pointer-events:none}
+#rbo{display:none;position:absolute;inset:0;width:100%;height:100%;border-radius:0}
+.nofoot #rb:not(.peek)>:not(#rbo){visibility:hidden}
+.nofoot #rb:not(.peek)>#rbo{display:block}
 #rt button[aria-pressed=true] svg{fill:var(--pkey);stroke:var(--pkey)}
 #seek{flex:1;height:44px;accent-color:var(--pkey);margin:0}#seek.r{direction:rtl}
 #pct{min-width:3em;text-align:end}
@@ -144,7 +147,7 @@ fieldset{border:0;padding:0;margin:0 0 18px}legend{font-size:14px;color:var(--ps
     <button id="bSet" aria-label="表示の設定"><b style="font:600 20px var(--min)">あ</b></button>
   </div>
   <div id="stage" tabindex="0" aria-label="本文。左右の矢印キーでページをめくれます"><div id="host"></div></div>
-  <div id="rb"><button id="back" hidden>元のページへ</button><span id="pg"></span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="本の中の位置"><span id="pct"></span></div>
+  <div id="rb"><button id="back" hidden>元のページへ</button><span id="pg"></span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="本の中の位置"><span id="pct"></span><button id="rbo" aria-label="下のバーを出す"></button></div>
   <aside id="panel" role="dialog" aria-labelledby="ph" hidden><header><h2 id="ph"></h2><button id="px" aria-label="閉じる"><svg class="i"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="pbody"></div></aside>
 </section>
 <style>
@@ -451,7 +454,7 @@ const tx=(st,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(st,mode),q=f(
 const putMeta=async m=>{mem.meta.set(m.id,m);if(db)await tx('meta','readwrite',s=>s.put(m)).catch(()=>{})};
 /* iPad・iPhoneでは、保存したBlob(ファイルの形のデータ)が後から読めなくなることがある。
    そのため本は4MBずつの生データに分けて保存し、読むときは必要な部分だけ取り出す */
-const PART=4194304,VER='12/27 第9版',INNER=(()=>{try{return self!==top}catch{return true}})();
+const PART=4194304,VER='12/28 第10版',INNER=(()=>{try{return self!==top}catch{return true}})();
 const wipe=id=>tx('file','readwrite',s=>{s.delete(IDBKeyRange.bound(id+'#',id+'#\uffff'));return s.delete(id)});
 const partKey=(id,i)=>id+'#'+String(i).padStart(6,'0');
 async function store(id,blob){
@@ -625,7 +628,7 @@ async function readCopy(text){
     m.marks.sort((a,b)=>a.i-b.i||a.o-b.o);if(!m.folder&&typeof x.folder==='string')m.folder=cleanFolder(x.folder)||null;if(!now){m.away=!!x.away;wait++}if(m.rtl==null&&typeof x.rtl==='boolean')m.rtl=x.rtl;
     await keepMeta(m);
   }
-  if(!ls.get('epub-settings')&&d.settings&&typeof d.settings==='object'){const ok={font:['book','min','got'],lead:['book','tight','mid','wide'],margin:['slim','mid','wide'],theme:['auto','white','paper','night'],dir:['book','v','h'],flow:['page','scroll'],ruby:['on','off'],deco:['on','off']};for(const k in ok)if(ok[k].includes(d.settings[k]))S[k]=d.settings[k];if(d.settings.size)S.size=Math.round(num(d.settings.size,12,40));ls.set('epub-settings',S)}
+  if(!ls.get('epub-settings')&&d.settings&&typeof d.settings==='object'){const ok={font:['book','min','got'],lead:['book','tight','mid','wide'],margin:['slim','mid','wide'],theme:['auto','white','paper','night'],dir:['book','v','h'],flow:['page','scroll'],ruby:['on','off'],deco:['on','off'],foot:['on','off']};for(const k in ok)if(ok[k].includes(d.settings[k]))S[k]=d.settings[k];if(d.settings.size)S.size=Math.round(num(d.settings.size,12,40));ls.set('epub-settings',S)}
   return`控えを読み込みました。読んだ位置を戻した本は${back}冊です。`+(keep?`${keep}冊は、今の位置のほうが新しいか同じなので、そのままにしました。`:'')+(wait?`${wait}冊は、まだ本だなにありません。同じファイルを「本を開く」から入れると、続きから読めます。`:'');
 }
 /* 1つのファイルを本だなへ。中にEPUBや別の書庫があれば、それぞれを1冊として取り込む */
@@ -674,7 +677,7 @@ $('failc').onclick=async()=>{try{await navigator.clipboard.writeText($('faili').
 
 /* ---------- 読む画面 ---------- */
 let B=null,M=null,ch=0,page=0,pages=1,cur=null,nodes=[],L={},token=0,stack=[],saveT,busy=false;
-const S=Object.assign({size:18,font:'book',lead:'book',margin:'mid',theme:'auto',dir:'book',flow:'page',ruby:'on',deco:'on'},ls.get('epub-settings'));
+const S=Object.assign({size:18,font:'book',lead:'book',margin:'mid',theme:'auto',dir:'book',flow:'page',ruby:'on',deco:'on',foot:'on'},ls.get('epub-settings'));
 const sr=$('host').attachShadow({mode:'open'});
 const base=new CSSStyleSheet(),over=new CSSStyleSheet();
 base.replaceSync(`:host{display:block;-webkit-text-size-adjust:none;text-size-adjust:none}
@@ -777,13 +780,13 @@ async function load(i,t){
 }
 const nextCh=d=>{for(let i=ch+d;i>=0&&i<B.spine.length;i+=d)if(B.spine[i].linear)return i;return-1};
 function turn(d){
-  if(!B||busy)return;$('back').hidden=true;
+  if(!B||busy)return;$('back').hidden=true;$('rb').classList.remove('peek');
   if(L.scroll){const v=sPos(),m=sMax();if(d>0?v<m-4:v>4){sTo(Math.max(0,Math.min(m,v+d*(L.vert?clip.clientWidth:clip.clientHeight)*.88)));return}}
   else if(page+d>=0&&page+d<pages){show(page+d);return after()}
   const n=nextCh(d);if(n<0)return toast(d>0?'ここで本は終わりです。':'本の最初のページです。',2000);
   load(n,d>0?{}:{end:true});
 }
-async function go(i,t={},remember=true){if(i<0)return;if(remember){stack=[pos];$('back').hidden=false}if(i===ch&&cur){place(t);after()}else await load(i,t)}
+async function go(i,t={},remember=true){if(i<0)return;if(remember){stack=[pos];$('back').hidden=false,$('rb').classList.add('peek')}if(i===ch&&cur){place(t);after()}else await load(i,t)}
 $('back').onclick=()=>{const p=stack.pop();$('back').hidden=true;if(p)go(p.i,p,false)};
 const relayout=()=>{if(!B||!cur)return;const p=pos;applyStyle();layout();place(p);after(false);pos=p};
 async function openId(id){
@@ -792,7 +795,7 @@ async function openId(id){
     const blob=id==='sample'?null:await getFile(id);if(id!=='sample'&&!blob)throw Error('この本のファイルが見つかりません。もう一度「本を開く」から選んでください。');
     step='本の中身の解析';const b=blob?await openAny(blob,mem.meta.get(id)?.title||''):await openBook(memZip(SAMPLE));
     B=b;M=mem.meta.get(id)||sampleMeta();if(b.images)b.rtl=M.rtl??true;M.opened=Date.now();M.marks??=[];cur=null;stack=[];$('back').hidden=true;
-    $('shelf').hidden=true;$('reader').hidden=false;$('reader').classList.remove('quiet');$('rtitle').textContent=b.title;applyStyle();$('toast').hidden=true;
+    $('shelf').hidden=true;$('reader').hidden=false;$('reader').classList.remove('quiet');foot();$('rtitle').textContent=b.title;applyStyle();$('toast').hidden=true;
     const p=M.pos&&M.pos.i<b.spine.length?M.pos:{i:Math.max(0,b.spine.findIndex(s=>s.linear))};await load(p.i,p);$('stage').focus({preventScroll:true});
     const ns=M.notes?.length?M.notes:b.notes;b.notes=ns;if(ns.length&&!M.noted){M.noted=true;saveNow();toast('壊れた部分がある本です。'+ns.join(' '),8000)}
   }catch(e){console.error(e);if(B&&!cur)closeBook();$('toast').hidden=true;const m=mem.meta.get(id);
@@ -803,6 +806,9 @@ function closeBook(){
   flow.replaceChildren();cur=null;nodes=[];M=null;$('reader').hidden=true;$('shelf').hidden=false;applyStyle();shelf();
 }
 $('home').onclick=closeBook;
+/* 下のバー。隠しているときも、いちばん下をタップすれば出せる。本文をさわると、また隠れる */
+const foot=()=>{$('reader').classList.toggle('nofoot',S.foot==='off');$('rb').classList.remove('peek')};
+$('rbo').onclick=()=>{$('rb').classList.add('peek');$('seek').focus({preventScroll:true})};
 
 /* 操作 */
 let dn=null;const stage=$('stage');
@@ -811,6 +817,7 @@ stage.addEventListener('pointercancel',()=>dn=null);
 stage.addEventListener('pointerup',e=>{
   if(!dn)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y,dt=Date.now()-dn.t;dn=null;
   if(!$('panel').hidden){panel();return}
+  $('rb').classList.remove('peek');
   if(String(getSelection())||(sr.getSelection&&String(sr.getSelection()||'')))return;
   if(e.composedPath().some(n=>/^(a|audio|video|summary|button)$/.test(n.localName)&&(n.localName!=='a'||n.hasAttribute('href'))))return;
   const f=L.rtl?-1:1;
@@ -870,14 +877,14 @@ $('bFind').onclick=e=>panel('検索',p=>{
 },e.currentTarget);
 function hit(o,len){if(!window.Highlight||!CSS.highlights)return;const at=x=>{const n=nodes.findLast(n=>n.o<=x);return[n.n,Math.min(x-n.o,n.n.data.length)]};try{const r=document.createRange();r.setStart(...at(o));const z=at(o+len-1);r.setEnd(z[0],z[1]+1);CSS.highlights.set('hit',new Highlight(r))}catch{}}
 $('bSet').onclick=e=>panel('表示の設定',p=>{
-  const set=(k,v)=>{S[k]=v;ls.set('epub-settings',S);if(k==='deco'){applyStyle();load(ch,pos)}else relayout()};
+  const set=(k,v)=>{S[k]=v;ls.set('epub-settings',S);if(k==='foot'){foot();if(v==='off')toast('下のバーを隠しました。画面のいちばん下をタップすると、また出せます。',6000)}else if(k==='deco'){applyStyle();load(ch,pos)}else relayout()};
   const out=el('output',{textContent:S.size+'px'}),sz=d=>()=>{const v=Math.max(12,Math.min(40,S.size+d));set('size',v);out.textContent=v+'px'};
   p.append(el('fieldset',{},el('legend',{textContent:'文字の大きさ'}),el('div',{className:'seg'},el('button',{id:'szm',textContent:'小さく',onclick:sz(-2)}),out,el('button',{id:'szp',textContent:'大きく',onclick:sz(2)}))));
-  for(const[k,t,o]of[['theme','背景',{auto:'自動',white:'白',paper:'紙',night:'夜'}],['font','書体',{book:'本のまま',min:'明朝',got:'ゴシック'}],['dir','文字の向き',{book:'本のまま',v:'縦書き',h:'横書き'}],['flow','読み進め方',{page:'ページめくり',scroll:'スクロール'}],['lead','行の間',{book:'本のまま',tight:'せまい',mid:'ふつう',wide:'広い'}],['margin','余白',{slim:'せまい',mid:'ふつう',wide:'広い'}],['ruby','ふりがな',{on:'表示',off:'隠す'}],['deco','本の飾り(崩れるときは「外す」)',{on:'使う',off:'外す'}]]){
+  for(const[k,t,o]of[['theme','背景',{auto:'自動',white:'白',paper:'紙',night:'夜'}],['font','書体',{book:'本のまま',min:'明朝',got:'ゴシック'}],['dir','文字の向き',{book:'本のまま',v:'縦書き',h:'横書き'}],['flow','読み進め方',{page:'ページめくり',scroll:'スクロール'}],['lead','行の間',{book:'本のまま',tight:'せまい',mid:'ふつう',wide:'広い'}],['margin','余白',{slim:'せまい',mid:'ふつう',wide:'広い'}],['ruby','ふりがな',{on:'表示',off:'隠す'}],['foot','下のバー(ページ数と位置)',{on:'表示',off:'隠す'}],['deco','本の飾り(崩れるときは「外す」)',{on:'使う',off:'外す'}]]){
     const g=el('div',{className:'seg'});for(const v in o){const b=el('button',{id:`s-${k}-${v}`,textContent:o[v],onclick:()=>{for(const x of g.children)x.setAttribute('aria-pressed',x===b);set(k,v)}});b.setAttribute('aria-pressed',S[k]===v);g.append(b)}
     p.append(el('fieldset',{},el('legend',{textContent:t}),g))}
   if(B.images){
-    p.querySelectorAll('fieldset').forEach(f=>{if(!f.querySelector('#s-theme-auto'))f.remove()});
+    p.querySelectorAll('fieldset').forEach(f=>{if(!f.querySelector('#s-theme-auto,#s-foot-on'))f.remove()});
     const g=el('div',{className:'seg'});for(const[v,t]of[[true,'右から左(まんが)'],[false,'左から右']]){const b=el('button',{id:v?'d-r':'d-l',textContent:t,onclick:()=>{B.rtl=M.rtl=v;for(const x of g.children)x.setAttribute('aria-pressed',x===b);relayout();saveNow()}});b.setAttribute('aria-pressed',B.rtl===v);g.append(b)}
     p.prepend(el('fieldset',{},el('legend',{textContent:'めくる向き(この本だけ)'}),g));
   }else if(B.spine[ch].fixed)p.prepend(el('p',{textContent:'この本はページの形が決まっているため、文字の設定は変わりません。'}));
