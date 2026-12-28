@@ -451,12 +451,25 @@ async function buildChapter(b,i){
 
 /* ---------- 保存(IndexedDB。使えないときはメモリだけ) ---------- */
 let db=null;const mem={meta:new Map,file:new Map};
-const dbReady=new Promise(r=>{try{const q=indexedDB.open('epub-reader',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('file')};q.onsuccess=()=>{db=q.result;r()};q.onerror=q.onblocked=()=>r();setTimeout(r,3000)}catch{r()}});
-const tx=(st,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(st,mode),q=f(t.objectStore(st));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ng(t.error)});
-const putMeta=async m=>{mem.meta.set(m.id,m);if(db)await tx('meta','readwrite',s=>s.put(m)).catch(()=>{})};
+const openDb=()=>new Promise((ok,ng)=>{const q=indexedDB.open('epub-reader',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('file')};q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>ng(q.error||Error('保存場所を開けません'))});
+const dbReady=Promise.race([openDb().then(d=>{db=d}).catch(e=>console.warn(e)),new Promise(r=>setTimeout(r,3000))]);
+const run=(st,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(st,mode),q=f(...[].concat(st).map(n=>t.objectStore(n)));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ng(t.error||q.error||Error('保存が中断されました'))});
+/* しばらく裏に回ると、保存場所とのつながりが切れることがある。そのときは一度だけつなぎ直す */
+const tx=async(...a)=>{try{return await run(...a)}catch(e){if(!/^(InvalidStateError|UnknownError)$/.test(e?.name))throw e;db=await openDb();return run(...a)}};
+/* 表紙は別にしまい、変わったときだけ書く。ページをめくるたびに書くのは、読んだ位置などの小さな記録だけ */
+const coverKey=id=>'c!'+id,covered=new Map;let bad=0;
+const putMeta=async m=>{
+  mem.meta.set(m.id,m);if(!db)return;const c=m.cover,buf=c?.buf,fresh=buf&&covered.get(m.id)!==buf,row={...m,cover:buf?{type:c.type,k:1}:c||null};
+  try{await tx(fresh?['meta','file']:'meta','readwrite',(a,f)=>{if(fresh)f.put(buf,coverKey(m.id));return a.put(row)});if(fresh)covered.set(m.id,buf);bad=0}
+  catch(e){console.warn('記録できませんでした',e);if(Date.now()-bad>3e5){bad=Date.now();toast((e?.name==='QuotaExceededError'?'空き容量が足りないため、':'')+'読んだ位置などを記録できませんでした。本だなのいちばん下の「控えを書き出す」で、控えを取っておいてください。',12000)}}
+};
+async function loadMeta(){
+  const range=IDBKeyRange.bound('c!','c!\uffff');let keys;const bufs=await tx('file','readonly',s=>{keys=s.getAllKeys(range);return s.getAll(range)}),covers=new Map(keys.result.map((k,i)=>[k,bufs[i]]));
+  for(const m of await tx('meta','readonly',s=>s.getAll())){if(m.cover?.k){const buf=covers.get(coverKey(m.id));m.cover=buf?{type:m.cover.type,buf}:null;if(buf)covered.set(m.id,buf)}mem.meta.set(m.id,m)}
+}
 /* iPad・iPhoneでは、保存したBlob(ファイルの形のデータ)が後から読めなくなることがある。
    そのため本は4MBずつの生データに分けて保存し、読むときは必要な部分だけ取り出す */
-const PART=4194304,VER='12/28 第11版',INNER=(()=>{try{return self!==top}catch{return true}})();
+const PART=4194304,VER='12/28 第12版',INNER=(()=>{try{return self!==top}catch{return true}})();
 const wipe=id=>tx('file','readwrite',s=>{s.delete(IDBKeyRange.bound(id+'#',id+'#\uffff'));return s.delete(id)});
 const partKey=(id,i)=>id+'#'+String(i).padStart(6,'0');
 async function store(id,blob){
@@ -486,7 +499,7 @@ async function getSaved(id){
   return savedFile(id,v.size);
 }
 const getFile=async id=>mem.file.get(id)||getSaved(id);
-const drop=async id=>{mem.meta.delete(id);mem.file.delete(id);if(db){await tx('meta','readwrite',s=>s.delete(id)).catch(()=>{});await wipe(id).catch(()=>{})}};
+const drop=async id=>{mem.meta.delete(id);mem.file.delete(id);if(db){await tx('meta','readwrite',s=>s.delete(id)).catch(()=>{});await wipe(id).catch(()=>{});covered.delete(id);await tx('file','readwrite',s=>s.delete(coverKey(id))).catch(()=>{})}};
 /* 表紙も生データで持つ */
 const packImg=async b=>b?{type:b.type,buf:await b.arrayBuffer()}:null;
 const unpackImg=c=>c instanceof Blob?c:new Blob([c.buf],{type:c.type});
@@ -632,6 +645,7 @@ function showWait(ms){$('cwait').hidden=!ms.length;$('cwaitn').textContent=ms.le
 /* 前の控えから2週間たち、そのあとに読んだ本や入れた本があるときだけ知らせる */
 const WEEK2=14*864e5;
 function remind(){
+  if(bad){$('remt').textContent='読んだ位置などを記録できていません。端末の空き容量を確かめて、控えを書き出しておいてください。';return true}
   const ms=inShelf().filter(m=>m.id!=='sample'&&(m.pos||m.folder||m.marks?.length));if(!ms.length)return false;
   const t=ls.get('epub-copied')||0,now=Date.now(),from=t||Math.min(...ms.map(m=>m.added||now));
   if(now-from<WEEK2||now<(ls.get('epub-later')||0)||!ms.some(m=>recent(m)>t))return false;
@@ -821,10 +835,11 @@ const nextCh=d=>{for(let i=ch+d;i>=0&&i<B.spine.length;i+=d)if(B.spine[i].linear
 function turn(d){
   if(!B||busy||$('ndlg').open)return;$('back').hidden=true;$('rb').classList.remove('peek');
   if(L.scroll){const v=sPos(),m=sMax();if(d>0?v<m-4:v>4){sTo(Math.max(0,Math.min(m,v+d*(L.vert?clip.clientWidth:clip.clientHeight)*.88)));return}}
-  else if(page+d>=0&&page+d<pages){show(page+d);return after()}
+  else if(page+d>=0&&page+d<pages){show(page+d);after();return fin(d)}
   const n=nextCh(d);if(n<0)return d>0?ended():toast('本の最初のページです。',2000);
-  load(n,d>0?{}:{end:true});
+  load(n,d>0?{}:{end:true}).then(()=>fin(d));
 }
+const fin=d=>{if(B&&d>0&&M.prog>=.995)M.done=true};
 /* 本の終わり。続き物なら次の巻をすすめる */
 const nextOf=()=>B.nx??=nextVol(M,[...mem.meta.values()].filter(m=>!m.wait))||0;
 async function openNext(n){if($('ndlg').open)$('ndlg').close();if(M.prog>=.9)M.done=true;closeBook();await openId(n.b.id)}
@@ -836,7 +851,7 @@ function ended(){
   setTimeout(()=>{if(B&&!$('ndlg').open){$('ndlg').showModal();$('ngo').focus()}},60);
 }
 $('ndlg').onclose=()=>{if(B)$('stage').focus({preventScroll:true})};
-async function go(i,t={},remember=true){if(i<0)return;if(remember){stack=[pos];$('back').hidden=false,$('rb').classList.add('peek')}if(i===ch&&cur){place(t);after()}else await load(i,t)}
+async function go(i,t={},remember=true){if(i<0)return;const m=M;if(m.done==null&&m.prog>=.995)m.done=true;if(remember){stack=[pos];$('back').hidden=false,$('rb').classList.add('peek')}if(i===ch&&cur){place(t);after()}else await load(i,t);if(M===m&&m.done==null&&m.prog>=.995)m.done=false}
 $('back').onclick=()=>{const p=stack.pop();$('back').hidden=true;if(p)go(p.i,p,false)};
 const relayout=()=>{if(!B||!cur)return;const p=pos;applyStyle();layout();place(p);after(false);pos=p};
 async function openId(id){
@@ -946,7 +961,7 @@ addEventListener('pagehide',()=>B&&saveNow());document.addEventListener('visibil
 const start=async d=>{await dbReady;
   if(INNER)$('where').append(' iPad・iPhoneでこの開き方をしているときは、アプリを終了すると本だなが空になります。');
   else if(db){let ok=false;try{ok=await navigator.storage.persisted()||await navigator.storage.persist()}catch{}$('where').append(ok?' 期限なしで保存します。ホーム画面のアイコンを消すと本も消えるので、元のファイルは残しておいてください。':' この開き方では、しばらく使わないと消えることがあります。元のファイルは残しておいてください。')}
-  $('where').append(` (${VER})`);if(db){try{(await tx('meta','readonly',s=>s.getAll())).forEach(m=>mem.meta.set(m.id,m));for(const m of mem.meta.values())if(m.cover instanceof Blob){const t=m.cover.type,x=await rescue(m.cover);if(x){m.cover={type:t,buf:x};await putMeta(m)}}}catch(e){console.warn(e)}}else $('where').firstChild.data='このブラウザでは保存が使えないため、ページを閉じると本だなは空になります。';await shelf();if(d?.open)openId(d.open)};
+  $('where').append(` (${VER})`);if(db){try{await loadMeta();for(const m of mem.meta.values())if(m.cover instanceof Blob){const t=m.cover.type,x=await rescue(m.cover);if(x){m.cover={type:t,buf:x};await putMeta(m)}}}catch(e){console.warn(e)}}else $('where').firstChild.data='このブラウザでは保存が使えないため、ページを閉じると本だなは空になります。';await shelf();if(d?.open)openId(d.open)};
 start({});
 /* 開いた直後に新しい版を探す。まだ何も触っていないときだけ、自動で新しい版に切り替える */
 if('serviceWorker'in navigator){
