@@ -62,7 +62,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   #lib h2{font-size:20px;margin:0}#lib .note{color:var(--sub);font-size:14px;margin:0}#hd .note{flex-basis:100%}
   #choose,#allback,#away summary{color:var(--key);font-weight:600;font-size:15px}#choose{padding:0 4px 0 16px;text-align:end}
   #away{margin-top:40px;border-top:1px solid var(--line);padding-top:8px}#away summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:17px;list-style:none}#away summary::-webkit-details-marker{display:none}#away summary::before{content:"";width:8px;height:8px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 4px}#away[open] summary::before{transform:rotate(45deg)}
-  #tools{display:flex;gap:8px;margin-bottom:20px}#find,#sort{height:44px;font:16px var(--got);border:1px solid var(--sub);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 12px}#find{flex:1}#sort{flex:none;max-width:45%}
+  #tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}#find,#sort{height:44px;font:16px var(--got);border:1px solid var(--sub);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 12px}#find{flex:1;min-width:0}#stat{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px}#stat button{padding:0 14px;font-size:14px;border:1px solid var(--line);border-radius:22px;white-space:nowrap}#stat [aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--onkey);font-weight:600}#remind{border:1px solid var(--key);border-radius:10px;padding:14px 16px 8px;margin-bottom:20px}#remind p{margin:0 0 6px;font-size:15px;line-height:1.6}#remind button{font-weight:600;font-size:15px;color:var(--key);padding:0 20px 0 0}.pick #remind{visibility:hidden}#sort{flex:none;max-width:45%}
   #fback{color:var(--key);font-weight:600;font-size:15px;padding:0 8px 0 0}#fback::before{content:"";display:inline-block;width:8px;height:8px;border:solid;border-width:0 0 2px 2px;transform:rotate(45deg);margin:0 8px 1px 3px}#shelft{overflow-wrap:anywhere;flex:1}#fops{display:flex;flex-wrap:wrap;gap:0 20px;margin:-12px 0 12px}#fops button{color:var(--key);font-size:14px;padding:0}#fops .sure{color:light-dark(#b3171d,#ff9c9c);font-weight:700}#found{margin:-6px 0 18px!important}
   .fold{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6%;align-content:center;aspect-ratio:105/148;width:100%;padding:9%;border-radius:10px;background:light-dark(#e9ebf5,#2b2d38);border:1px solid var(--line)}.fold .cover{box-shadow:0 1px 3px #0004}.fold .cover b{font-size:9px;line-height:1.3}
   .pick .fold,.pick #tools,.pick #fops,.pick #fback{opacity:.35}
@@ -84,7 +84,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
     <button id="fback" hidden>本だなに戻る</button>
     <div id="hd"><h2 id="shelft">本だな</h2><button id="choose">選ぶ</button><p class="note" id="where">EPUB・RAR・CBR・ZIP・CBZを読めます。本と読んだ位置は、この端末の中だけに保存されます。</p></div>
     <div id="fops" hidden><button id="fren">名前を変える</button><button id="fdel">フォルダーをなくす</button></div>
-    <div id="tools"><input type="search" id="find" placeholder="題名・著者で探す" aria-label="題名・著者で探す" autocomplete="off" enterkeyhint="search"><select id="sort" aria-label="並べ方"><option value="recent">最近の順</option><option value="title">題名の順</option><option value="author">著者の順</option></select></div>
+    <div id="remind" role="status" hidden><p id="remt"></p><button id="remgo">控えを書き出す</button><button id="remx">あとで</button></div>
+    <div id="tools"><input type="search" id="find" placeholder="題名・著者で探す" aria-label="題名・著者で探す" autocomplete="off" enterkeyhint="search"><select id="sort" aria-label="並べ方"><option value="recent">最近の順</option><option value="title">題名の順</option><option value="author">著者の順</option></select><div id="stat" role="group" aria-label="読み具合でしぼる"></div></div>
     <p class="note" id="found" role="status" hidden></p>
     <ul id="books" class="grid"></ul>
     <details id="away" hidden><summary id="awayh"></summary><p class="note">本だなから外した本です。中身・読んだ位置・しおりは残っています。</p><button id="allback">すべて戻す</button><ul id="awayb" class="grid"></ul></details>
@@ -97,7 +98,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   </section>
   </div>
 </main>
-<div id="act" role="toolbar" aria-label="選んだ本の操作" hidden><div><p id="actn" aria-live="polite"></p><button id="actall">すべて選ぶ</button><button id="actf">フォルダーへ</button><button id="actout">外す</button><button id="actdel">削除</button><button id="actx">やめる</button></div></div>
+<div id="act" role="toolbar" aria-label="選んだ本の操作" hidden><div><p id="actn" aria-live="polite"></p><button id="actall">すべて選ぶ</button><button id="actf">フォルダーへ</button><button id="actr">読み終えた</button><button id="actout">外す</button><button id="actdel">削除</button><button id="actx">やめる</button></div></div>
 <input type="file" id="cfile" hidden aria-label="控えのファイルを選ぶ">
 <input type="file" id="file" multiple hidden aria-label="本のファイルを選ぶ">
 <div id="drop" hidden>ここに置いて開く</div>
@@ -154,13 +155,14 @@ fieldset{border:0;padding:0;margin:0 0 18px}legend{font-size:14px;color:var(--ps
 dialog{border:0;border-radius:12px;padding:24px;width:min(400px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 12px 50px #0007}dialog::backdrop{background:#0008}
 dialog h2{font-size:19px;margin:0 0 6px}dialog p{margin:0 0 14px;font-size:15px;color:var(--sub);overflow-wrap:anywhere}#passb{color:light-dark(#b3171d,#ff9c9c)}
 #passi{width:100%;height:44px;font:16px var(--got);padding:0 12px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);color:var(--ink)}
-dialog div{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}dialog [type=submit]{background:var(--key);color:var(--onkey);font-weight:600;padding:0 20px}#passc{padding:0 14px}
+dialog div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px}#nb{flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:16px;margin:0}#nb .cover{width:92px;flex:none;margin:0}#nb .cover b{font-size:11px}#nb strong{font-size:16px;line-height:1.5;overflow-wrap:anywhere}#ngo{background:var(--key);color:var(--onkey);font-weight:600;padding:0 20px}#nx,#nhome{padding:0 12px}dialog [type=submit]{background:var(--key);color:var(--onkey);font-weight:600;padding:0 20px}#passc{padding:0 14px}
 </style>
 <style>
 #fdlg ul{list-style:none;margin:0 0 16px;padding:0;max-height:38vh;overflow-y:auto;border-block:1px solid var(--line)}#fdlg li+li{border-top:1px solid var(--line)}#fdlg li button{width:100%;text-align:start;padding:8px 4px;overflow-wrap:anywhere}#fdlg li small{color:var(--sub);font-size:13px;margin-inline-start:8px}
 #fname{width:100%;height:44px;font:16px var(--got);padding:0 12px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);color:var(--ink)}#fdlg label{display:block;font-size:14px;color:var(--sub);margin-bottom:6px}#fno{padding:0 14px}#fdlg #fnone{margin-inline-end:auto;color:var(--key);padding:0}#fdlg div{flex-wrap:wrap}
 </style>
 <dialog id="fdlg" aria-labelledby="fh"><form id="ff"><h2 id="fh"></h2><p id="fp"></p><ul id="fl"></ul><label for="fname" id="flab"></label><input id="fname" maxlength="60" autocomplete="off"><div><button type="button" id="fnone">フォルダーから出す</button><button type="button" id="fno">やめる</button><button type="submit" id="fok"></button></div></form></dialog>
+<dialog id="ndlg" aria-labelledby="nh"><h2 id="nh">読み終えました</h2><p id="np"></p><div id="nb"></div><div><button type="button" id="nx">閉じる</button><button type="button" id="nhome">本だなへ</button><button type="button" id="ngo"></button></div></dialog>
 <dialog id="pass" aria-labelledby="passh"><form id="passf"><h2 id="passh">パスワードが必要です</h2><p id="passn"></p><p id="passb" hidden>パスワードが違うようです。もう一度入力してください。</p><input id="passi" type="password" autocomplete="off" required aria-label="ファイルのパスワード"><div><button type="button" id="passc">やめる</button><button type="submit">開く</button></div></form></dialog>
 <style>#fail{width:min(520px,calc(100vw - 32px))}#failm{color:var(--ink);white-space:pre-line}#fail summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--key);font-size:15px}#faili{font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;margin:0}#failx{background:var(--key);color:var(--onkey);font-weight:600;padding:0 20px}#failc{padding:0 14px}</style>
 <dialog id="fail" aria-labelledby="failh"><h2 id="failh">開けませんでした</h2><p id="failm"></p><details><summary>調査用の情報を見る</summary><pre id="faili"></pre></details><div><button type="button" id="failc">情報をコピー</button><button type="button" id="failx">閉じる</button></div></dialog>
@@ -454,7 +456,7 @@ const tx=(st,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(st,mode),q=f(
 const putMeta=async m=>{mem.meta.set(m.id,m);if(db)await tx('meta','readwrite',s=>s.put(m)).catch(()=>{})};
 /* iPad・iPhoneでは、保存したBlob(ファイルの形のデータ)が後から読めなくなることがある。
    そのため本は4MBずつの生データに分けて保存し、読むときは必要な部分だけ取り出す */
-const PART=4194304,VER='12/28 第10版',INNER=(()=>{try{return self!==top}catch{return true}})();
+const PART=4194304,VER='12/28 第11版',INNER=(()=>{try{return self!==top}catch{return true}})();
 const wipe=id=>tx('file','readwrite',s=>{s.delete(IDBKeyRange.bound(id+'#',id+'#\uffff'));return s.delete(id)});
 const partKey=(id,i)=>id+'#'+String(i).padStart(6,'0');
 async function store(id,blob){
@@ -510,8 +512,33 @@ const sampleMeta=()=>({id:'sample',title:'はじめての一冊',author:'使い�
 let picking=false,shown=[];const sel=new Set();
 /* 並べ替えと検索のための文字のそろえ方(全角・半角、カタカナ・ひらがな、空白や記号の違いを無視) */
 const flat=t=>(t||'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[\s・･~〜!?！？「」『』【】\[\],、。'"\-‐–—:：]/g,'');
-const orderKey=t=>(t||'').normalize('NFKC').toLowerCase().replace(/[(\s]?([上中下])巻?\)?\s*$/,(_,c)=>' '+({上:1,中:2,下:3}[c])).replace(/[\s・~〜]+/g,'').replace(/\d+(?:\.\d+)?/g,n=>{const[a,b='']=n.split('.');return a.padStart(8,'0')+'.'+b.padEnd(4,'0')});
-const jc=new Intl.Collator('ja'),byTitle=(a,b)=>jc.compare(orderKey(a.title),orderKey(b.title))||a.title.localeCompare(b.title);
+const jc=new Intl.Collator('ja');
+/* 題名を文字と数字に分ける。「第四部」「Ⅲ」「VIII」「下」なども数字として読み、頭の【 】と終わりの( )は見ない */
+const ROM={i:1,v:5,x:10},rom=t=>[...t.toLowerCase()].reduce((s,c,i,a)=>s+(ROM[c]<(ROM[a[i+1]]||0)?-1:1)*ROM[c],0);
+const kan=t=>{const d='〇一二三四五六七八九',[a,b]=t.includes('十')?t.split('十'):[null,t];return(a===null?0:(a?d.indexOf(a):1)*10)+(b?d.indexOf(b):0)};
+const cuts=new Map,cut=t=>{t=t||'';let c=cuts.get(t);if(c)return c;
+  const n=t.normalize('NFKC').trim(),a=n.replace(/^(?:【[^】]*】|\[[^\]]*\]|\([^)]*\))\s*/,''),
+  num=s=>s.replace(/(^|[^A-Za-z])(X{0,3}(?:IX|IV|V?I{0,3}))(?![A-Za-z])/g,(m,p,r)=>r?`${p} ${rom(r)} `:m).replace(/第([一二三四五六七八九十]{1,3})(?=[巻話部章集期])/g,(_,k)=>'第'+kan(k)).replace(/[(\s]([上中下])巻?\)?\s*$/,(_,k)=>' '+({上:1,中:2,下:3}[k])),
+  b=num(a.replace(/\s*\([^)]*\)$/,m=>/^\s*\((?:\d+|[上中下])\)$/.test(m)?m:'')),s=/\d/.test(b)&&a?b:num(n);
+  c=s.split(/(\d+(?:\.\d+)?)/).map((x,i)=>i%2?+x:flat(x).replace(/[().]/g,''));if(c.length>1&&c.at(-1)==='')c.pop();cuts.set(t,c);return c};
+/* 最初に違うところを見る。1巻だけ数字のない続き物は、1とみなす。戻り値 [何番目, aの数, bの数] か null(別の本) */
+function volume(a,b){const x=cut(a),y=cut(b);let n=0;
+  for(let i=0;i<Math.max(x.length,y.length);i++){
+    if(x[i]===y[i]){n+=String(x[i]).length;continue}
+    if(i%2)return n<2?null:x[i]===undefined?(y[i]>1?[i,1,y[i]]:null):y[i]===undefined?(x[i]>1?[i,x[i],1]:null):[i,x[i],y[i]];
+    const p=x[i]??'',q=y[i]??'';
+    if(q.length>2&&p.startsWith(q)&&y[i+1]>1)return[i+1,1,y[i+1]];
+    if(p.length>2&&q.startsWith(p)&&x[i+1]>1)return[i+1,x[i+1],1];
+    return null}
+  return null}
+const rest=(a,b)=>{const x=cut(a),y=cut(b);for(let i=0;i<Math.max(x.length,y.length);i++)if(x[i]!==y[i]){if(x[i]===undefined)return-1;if(y[i]===undefined)return 1;return i%2?x[i]-y[i]:jc.compare(x[i],y[i])||(x[i]<y[i]?-1:1)}return 0};
+/* 続き物の次の巻。近いところ(同じ部の中)を先に、数の小さいほうを選ぶ */
+function nextVol(m,all){
+  const c=[];for(const b of all)if(b.id!==m.id&&b.id!=='sample'){const v=volume(m.title,b.title);if(v&&v[2]>v[1])c.push({b,at:v[0],gap:v[2]-v[1]})}
+  c.sort((p,q)=>q.at-p.at||p.gap-q.gap||!!p.b.away-!!q.b.away||(q.b.folder===m.folder)-(p.b.folder===m.folder)||rest(p.b.title,q.b.title));return c[0]||null}
+const byTitle=(a,b)=>{const v=volume(a.title,b.title);return v?v[1]-v[2]:rest(a.title,b.title)||a.title.localeCompare(b.title)};
+/* 読み具合。印を付けた本か、最後のページまで進んだ本を「読み終えた」とする */
+const stOf=m=>m.done===true||m.done!==false&&m.prog>=.995?'done':m.prog>0?'mid':'new',STAT={'':'すべて',new:'未読',mid:'途中',done:'読み終えた'};let st='';
 const recent=m=>Math.max(m.opened||0,m.added||0),cleanFolder=t=>t.replace(/\s+/g,' ').trim().slice(0,60);
 let folder=null;
 const inShelf=()=>[...mem.meta.values()].filter(m=>!m.wait&&!m.away);
@@ -531,10 +558,10 @@ async function setFolder(ms,name,msg){
 }
 function folderTile(name,ms){
   const c=el('button',{className:'fold'},...ms.slice(0,4).map(m=>cover(m)));c.setAttribute('aria-label',`フォルダー「${name}」を開く。${ms.length}冊`);c.onclick=()=>{if(!picking)openFolder(name)};
-  const rd=ms.filter(m=>m.prog>0&&m.prog<.995).length;
+  const rd=ms.filter(m=>stOf(m)==='mid').length;
   return el('li',{},c,el('div',{className:'t',textContent:name}),el('div',{className:'a',textContent:`${ms.length}冊`+(rd?` ・ 読みかけ${rd}冊`:'')}));
 }
-async function openFolder(n){folder=n;$('toast').hidden=true;await shelf();$('scroll').scrollTop=0;(n?$('fback'):$('choose')).focus({preventScroll:true})}
+async function openFolder(n){folder=n;st='';$('toast').hidden=true;await shelf();$('scroll').scrollTop=0;(n?$('fback'):$('choose')).focus({preventScroll:true})}
 const erase=async ms=>{for(const m of ms){if(m.id==='sample'){ls.set('epub-nosample',1);mem.meta.delete('sample')}else await drop(m.id)}};
 async function putAway(ms,away){
   for(const m of ms){m.away=away;await keepMeta(m)}
@@ -550,7 +577,7 @@ function tile(m,tag){
   if(!m.away){c.dataset.id=m.id;c.insertAdjacentHTML('beforeend','<span class="tick"><svg class="i"><path d="M4 12l6 6L20 6"/></svg></span>')}
   const mv=m.away?b('out','戻す','を本だなに戻す'):b('out','外す','を本だなから外す');mv.onclick=()=>putAway([m],!m.away);
   const d=twice(b('del','削除','を削除'),()=>'本当に削除',async()=>{await erase([m]);await shelf()});
-  return el('li',{},c,el('div',{className:'t',textContent:m.title}),el('div',{className:'a',textContent:(tag&&m.folder?m.folder+' ・ ':'')+(m.author||(m.images?'画像の本':'著者の記載なし'))}),el('div',{className:'bar'},el('i',{style:`width:${p}%`})),el('div',{className:'f'},el('span',{textContent:p+'%'}),mv,d));
+  return el('li',{},c,el('div',{className:'t',textContent:m.title}),el('div',{className:'a',textContent:(tag&&m.folder?m.folder+' ・ ':'')+(m.author||(m.images?'画像の本':'著者の記載なし'))}),el('div',{className:'bar'},el('i',{style:`width:${p}%`})),el('div',{className:'f'},el('span',{textContent:{done:'読了',new:'未読'}[stOf(m)]||p+'%'}),mv,d));
 }
 async function shelf(){
   coverUrls.forEach(URL.revokeObjectURL);coverUrls=[];
@@ -559,28 +586,30 @@ async function shelf(){
   const wait=ms.filter(m=>m.wait);ms=ms.filter(m=>!m.wait);showWait(wait);
   const put=ms.filter(m=>m.away);shown=ms.filter(m=>!m.away);
   const m=shown[0],now=$('now');now.replaceChildren();
-  if(m){const go=el('button',{className:'go',id:'resume',textContent:m.prog>0?'続きから読む':'読みはじめる',onclick:()=>openId(m.id)}),c=cover(m,'button');c.setAttribute('aria-label',m.title+'を開く');c.onclick=()=>openId(m.id);
-    now.append(el('div',{},el('h2',{textContent:m.title}),el('p',{textContent:[m.author,m.prog>0?Math.round(m.prog*100)+'%まで読みました':''].filter(Boolean).join(' ・ ')}),go),c)}
+  if(m){const fin=stOf(m)==='done',nv=fin&&nextVol(m,shown),go=el('button',{className:'go',id:'resume',textContent:nv?'次の巻を読む':fin?'もう一度開く':m.prog>0?'続きから読む':'読みはじめる',onclick:()=>openId(nv?nv.b.id:m.id)}),c=cover(m,'button');c.setAttribute('aria-label',m.title+'を開く');c.onclick=()=>openId(m.id);
+    now.append(el('div',{},el('h2',{textContent:m.title}),el('p',{textContent:[m.author,fin?'読み終えました':m.prog>0?Math.round(m.prog*100)+'%まで読みました':''].filter(Boolean).join(' ・ ')}),go),c)}
   else now.append(el('div',{},el('h2',{textContent:'読みたい本を開きましょう'}),el('p',{textContent:put.length?'本はすべて「しまった本」に入っています。下から戻せます。':'EPUBやRARのファイルを選ぶと、ここに並びます。'})));
   const all=shown,fs=folders(),q=flat($('find').value),sort=ls.get('epub-sort')||'recent';if(folder&&!fs.has(folder))folder=null;$('sort').value=sort;
   const cmp={recent:(a,b)=>recent(b)-recent(a),title:byTitle,author:(a,b)=>(!a.author-!b.author)||jc.compare(flat(a.author),flat(b.author))||byTitle(a,b)}[sort]||((a,b)=>recent(b)-recent(a));
   let tiles;
-  if(q){const hit=m=>flat(m.title+' '+m.author).includes(q)||flat(m.folder).includes(q),off=put.filter(hit).length;shown=all.filter(m=>hit(m)&&(!folder||m.folder===folder)).sort(sort==='recent'?byTitle:cmp);tiles=shown.map(m=>tile(m,!folder));
-    $('found').textContent=(shown.length?shown.length+'冊見つかりました。':'見つかりませんでした。')+(off&&!folder?`「しまった本」にも${off}冊あります。`:'')}
+  const on=!!(q||st),pool=folder?fs.get(folder):all;
+  $('stat').replaceChildren(...Object.entries(STAT).map(([k,t])=>{const b=el('button',{textContent:k?`${t} ${pool.filter(m=>stOf(m)===k).length}`:t,onclick:()=>{st=k;shelf();$('stat').querySelector('[aria-pressed=true]').focus({preventScroll:true})}});b.setAttribute('aria-pressed',st===k);return b}));
+  if(on){const hit=m=>(!st||stOf(m)===st)&&(!q||flat(m.title+' '+m.author).includes(q)||flat(m.folder).includes(q)),off=!q?0:put.filter(hit).length;shown=all.filter(m=>hit(m)&&(!folder||m.folder===folder)).sort(sort==='recent'?byTitle:cmp);tiles=shown.map(m=>tile(m,!folder));
+    $('found').textContent=(!q?(st==='done'?'読み終えた本は':STAT[st]+'の本は')+(shown.length?shown.length+'冊です。':'ありません。'):shown.length?shown.length+'冊見つかりました。':'見つかりませんでした。')+(off&&!folder?`「しまった本」にも${off}冊あります。`:'')}
   else if(folder){shown=fs.get(folder);tiles=shown.map(m=>tile(m))}
   else{shown=all.filter(m=>!m.folder).sort(cmp);const row=[...shown.map(m=>({m,title:m.title,author:m.author,opened:recent(m)})),...[...fs].map(([n,a])=>({n,a,title:n,author:a[0].author,opened:Math.max(...a.map(recent))}))].sort(cmp);tiles=row.map(x=>x.n?folderTile(x.n,x.a):tile(x.m))}
-  $('books').replaceChildren(...tiles);$('choose').hidden=!shown.length;$('found').hidden=!q;
+  $('books').replaceChildren(...tiles);$('choose').hidden=!shown.length;$('found').hidden=!on;$('remind').hidden=!!folder||on||!remind();
   $('shelft').textContent=folder||'本だな';$('fback').hidden=$('fops').hidden=!folder;$('where').hidden=!!folder||!!q;$('sort').hidden=!!folder;$('find').placeholder=folder?'このフォルダーの中を探す':'題名・著者で探す';$('tools').hidden=!all.length;
-  $('band').hidden=!!folder||!!q||($('band').hidden&&document.activeElement===$('find'));$('copy').hidden=!!folder||!!q;
-  $('away').hidden=!put.length||!!folder||!!q;$('awayh').textContent=`しまった本(${put.length}冊)`;$('awayb').replaceChildren(...put.map(m=>tile(m)));$('allback').onclick=()=>putAway(put,false);
+  $('band').hidden=!!folder||!!q||($('band').hidden&&document.activeElement===$('find'));$('copy').hidden=!!folder||on;
+  $('away').hidden=!put.length||!!folder||on;$('awayh').textContent=`しまった本(${put.length}冊)`;$('awayb').replaceChildren(...put.map(m=>tile(m)));$('allback').onclick=()=>putAway(put,false);
   if(picking)marks();
 }
 function marks(){
   for(const id of sel)if(!shown.some(m=>m.id===id))sel.delete(id);
   for(const c of $('books').querySelectorAll('[data-id]')){const m=shown.find(m=>m.id===c.dataset.id);if(picking){c.setAttribute('aria-pressed',sel.has(m.id));c.setAttribute('aria-label',m.title+'を選ぶ')}else{c.removeAttribute('aria-pressed');c.setAttribute('aria-label',m.title+'を開く')}}
-  $('actn').textContent=sel.size?sel.size+'冊を選択中':'本を押して選んでください';$('actf').disabled=$('actout').disabled=$('actdel').disabled=!sel.size;$('actall').textContent=sel.size===shown.length?'選択を解除':'すべて選ぶ';$('actdel').back?.();
+  $('actn').textContent=sel.size?sel.size+'冊を選択中':'本を押して選んでください';$('actr').textContent=sel.size&&chosen().every(m=>stOf(m)==='done')?'読了の印を外す':'読み終えた';$('actf').disabled=$('actr').disabled=$('actout').disabled=$('actdel').disabled=!sel.size;$('actall').textContent=sel.size===shown.length?'選択を解除':'すべて選ぶ';$('actdel').back?.();
 }
-const pick=on=>{picking=on;sel.clear();$('shelf').classList.toggle('pick',on);$('act').hidden=!on;for(const i of['now','away','copy','tools','fops','fback'])$(i).inert=on;$('toast').hidden=true;marks()};
+const pick=on=>{picking=on;sel.clear();$('shelf').classList.toggle('pick',on);$('act').hidden=!on;for(const i of['now','away','copy','tools','remind','fops','fback'])$(i).inert=on;$('toast').hidden=true;marks()};
 const chosen=()=>shown.filter(m=>sel.has(m.id));
 $('choose').onclick=()=>pick(!picking);$('actx').onclick=()=>{pick(false);$('choose').focus({preventScroll:true})};
 $('actall').onclick=()=>{const all=sel.size===shown.length;sel.clear();if(!all)shown.forEach(m=>sel.add(m.id));marks()};
@@ -590,21 +619,31 @@ $('sort').onchange=()=>{ls.set('epub-sort',$('sort').value);shelf()};
 $('fback').onclick=()=>{$('find').value='';openFolder(null)};
 $('fren').onclick=async()=>{const old=folder,n=await askFolder({title:'フォルダーの名前を変える',text:'今あるほかのフォルダーと同じ名前にすると、1つにまとまります。',label:'新しい名前',value:old,ok:'変える'});if(!n||n===old)return;const ms=[...mem.meta.values()].filter(m=>m.folder===old);folder=n;await setFolder(ms,n,`名前を「${n}」に変えました。`)};
 twice($('fdel'),()=>'本当になくす(本は本だなに戻ります)',async()=>{const old=folder,ms=[...mem.meta.values()].filter(m=>m.folder===old);folder=null;$('find').value='';await setFolder(ms,null,`フォルダー「${old}」をなくしました。本は本だなにあります。`);$('scroll').scrollTop=0});
+$('actr').onclick=async()=>{const ms=chosen(),was=ms.map(m=>m.done),v=!ms.every(m=>stOf(m)==='done');pick(false);for(const m of ms){m.done=v;await keepMeta(m)}await shelf();
+  toast(v?`${ms.length}冊を「読み終えた」にしました。`:`${ms.length}冊の読了の印を外しました。`,6000,['元に戻す',async()=>{for(const[i,m]of ms.entries()){m.done=was[i];await keepMeta(m)}await shelf()}])};
 $('actout').onclick=()=>{const ms=chosen();pick(false);putAway(ms,true)};
 twice($('actdel'),()=>`本当に${sel.size}冊を削除`,async()=>{const ms=chosen();pick(false);await erase(ms);await shelf();toast(ms.length+'冊を削除しました。',2500)});
-addEventListener('keydown',e=>{if(e.key!=='Escape'||B||document.querySelector('dialog[open]'))return;if(picking)pick(false);else if(folder)openFolder(null)});
+addEventListener('keydown',e=>{if(e.key!=='Escape'||B||document.querySelector('dialog[open]'))return;if(picking)pick(false);else if(st){st='';shelf()}else if(folder)openFolder(null)});
 async function thumb(blob){try{const b=await createImageBitmap(blob),k=Math.min(1,540/b.width),c=el('canvas',{width:Math.round(b.width*k),height:Math.round(b.height*k)});c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return await new Promise(r=>c.toBlob(x=>r(x||blob),'image/jpeg',.85))}catch{return blob}}
 /* ---------- 読んだ位置としおりの控え ---------- */
 const two=n=>String(n).padStart(2,'0'),day=t=>{const d=new Date(t);return`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`};
 const showLast=()=>{const t=ls.get('epub-copied');$('clast').textContent=t?`最後に書き出した日: ${day(t)}`:'まだ書き出していません。'};
 function showWait(ms){$('cwait').hidden=!ms.length;$('cwaitn').textContent=ms.length?`控えにあって、まだ本だなにない本が${ms.length}冊あります(${ms.slice(0,5).map(m=>m.title).join('、')}${ms.length>5?' ほか':''})。「本を開く」から同じファイルを入れると、続きから読めます。`:'';twice($('cwaitx'),()=>'本当に消す',async()=>{for(const m of ms)await drop(m.id);await shelf()});showLast()}
+/* 前の控えから2週間たち、そのあとに読んだ本や入れた本があるときだけ知らせる */
+const WEEK2=14*864e5;
+function remind(){
+  const ms=inShelf().filter(m=>m.id!=='sample'&&(m.pos||m.folder||m.marks?.length));if(!ms.length)return false;
+  const t=ls.get('epub-copied')||0,now=Date.now(),from=t||Math.min(...ms.map(m=>m.added||now));
+  if(now-from<WEEK2||now<(ls.get('epub-later')||0)||!ms.some(m=>recent(m)>t))return false;
+  $('remt').textContent=t?`前に控えを書き出してから、${Math.floor((now-t)/864e5)}日たちました。読んだ位置・しおり・フォルダー分けを、もう一度書き出しておきませんか。`:'読んだ位置・しおり・フォルダー分けの控えを、まだ一度も書き出していません。書き出しておくと、本だなが消えたときに元に戻せます。';return true}
+$('remx').onclick=()=>{ls.set('epub-later',Date.now()+3*864e5);$('remind').hidden=true;toast('3日後に、もう一度お知らせします。',3000)};$('remgo').onclick=()=>$('cout').onclick();
 function makeCopy(){
-  const books=[...mem.meta.values()].filter(m=>m.pos||m.marks?.length||m.away||m.folder||m.rtl!=null).map(m=>({id:m.id,title:m.title,author:m.author||'',images:!!m.images,opened:m.opened||0,prog:m.prog||0,pos:m.pos||null,marks:m.marks||[],away:!!m.away,folder:m.folder||null,rtl:m.rtl??null}));
+  const books=[...mem.meta.values()].filter(m=>m.pos||m.marks?.length||m.away||m.folder||m.rtl!=null||m.done!=null).map(m=>({id:m.id,title:m.title,author:m.author||'',images:!!m.images,opened:m.opened||0,prog:m.prog||0,pos:m.pos||null,marks:m.marks||[],away:!!m.away,folder:m.folder||null,rtl:m.rtl??null,done:m.done??null}));
   return{n:books.length,text:'{"app":"epub-reader","v":1,'+JSON.stringify({made:Date.now(),settings:ls.get('epub-settings'),books},null,1).slice(1)};
 }
 $('cout').onclick=async()=>{
   const c=makeCopy();if(!c.n)return toast('まだ控える内容がありません。本を読むか、しおりをはさむと書き出せます。',4000);
-  const name=`EPUBリーダーの控え_${day(Date.now())}`,done=()=>{ls.set('epub-copied',Date.now());showLast();toast(`${c.n}冊分の控えを書き出しました。`,4000)};
+  const name=`EPUBリーダーの控え_${day(Date.now())}`,done=()=>{ls.set('epub-copied',Date.now());showLast();$('remind').hidden=true;toast(`${c.n}冊分の控えを書き出しました。`,4000)};
   // iPad・iPhoneでは共有の画面から「ファイルに保存」を選べるようにする
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare)for(const[x,t]of[['json','application/json'],['txt','text/plain']]){const f=new File([c.text],`${name}.${x}`,{type:t});if(!navigator.canShare({files:[f]}))continue;try{await navigator.share({files:[f]});return done()}catch(e){if(e.name==='AbortError')return toast('書き出しをやめました。',2500);console.warn(e)}}
   const u=URL.createObjectURL(new Blob([c.text],{type:'application/json'})),a=el('a',{href:u,download:name+'.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);done();
@@ -621,11 +660,11 @@ async function readCopy(text){
     if(typeof x?.id!=='string'||!x.id||x.id.length>2000)continue;
     const str=(v,n)=>typeof v==='string'?v.slice(0,n):'',now=x.id==='sample'?mem.meta.get('sample')||sampleMeta():mem.meta.get(x.id);
     const m=now||{id:x.id,title:str(x.title,500)||'題名のない本',author:str(x.author,300),images:!!x.images,cover:null,added:0,opened:0,prog:0,pos:null,marks:[],wait:true};
-    const pos=spot(x.pos),newer=num(x.opened)>(m.opened||0);
+    const pos=spot(x.pos),newer=num(x.opened,0,1e14)>(m.opened||0);
     if(pos&&(newer||!m.pos)){m.pos=pos;m.prog=num(x.prog,0,1);m.opened=num(x.opened,0,Date.now());back++}else if(m.pos&&now)keep++;
     const has=new Set((m.marks??=[]).map(k=>k.i+':'+k.o+':'+(k.pg||0)));
     for(const k of Array.isArray(x.marks)?x.marks.slice(0,2000):[]){const q=spot(k);if(!q)continue;q.pg=Math.floor(num(k.pg,0,1e6));q.p=num(k.p,0,1);q.s=str(k.s,60)||'しおり';const key=q.i+':'+q.o+':'+q.pg;if(!has.has(key)){has.add(key);m.marks.push(q)}}
-    m.marks.sort((a,b)=>a.i-b.i||a.o-b.o);if(!m.folder&&typeof x.folder==='string')m.folder=cleanFolder(x.folder)||null;if(!now){m.away=!!x.away;wait++}if(m.rtl==null&&typeof x.rtl==='boolean')m.rtl=x.rtl;
+    m.marks.sort((a,b)=>a.i-b.i||a.o-b.o);if(!m.folder&&typeof x.folder==='string')m.folder=cleanFolder(x.folder)||null;if(!now){m.away=!!x.away;wait++}if(m.rtl==null&&typeof x.rtl==='boolean')m.rtl=x.rtl;if(typeof x.done==='boolean'&&(m.done==null||newer))m.done=x.done;
     await keepMeta(m);
   }
   if(!ls.get('epub-settings')&&d.settings&&typeof d.settings==='object'){const ok={font:['book','min','got'],lead:['book','tight','mid','wide'],margin:['slim','mid','wide'],theme:['auto','white','paper','night'],dir:['book','v','h'],flow:['page','scroll'],ruby:['on','off'],deco:['on','off'],foot:['on','off']};for(const k in ok)if(ok[k].includes(d.settings[k]))S[k]=d.settings[k];if(d.settings.size)S.size=Math.round(num(d.settings.size,12,40));ls.set('epub-settings',S)}
@@ -728,7 +767,7 @@ function layout(){
   h.left=Math.floor((SW-W)/2)+'px';h.top=Math.floor((SH-H)/2)+'px';h.width=W+'px';h.height=H+'px';
   const cw=two?(W-G)/2:W;h.setProperty('--pw',(scroll&&vert?W-mx*2:cw)+'px');h.setProperty('--ph',H+'px');
   L={vert,scroll,G,W,H,step:(vert?H:W)+G,lr:wm==='vertical-lr',rtl:S.dir==='h'?rtlText:vert?wm!=='vertical-lr':B.rtl};
-  if(scroll){clip.classList.add('s');clip.style.writingMode=wm;flow.style.cssText=`writing-mode:${wm};${vert?`height:100%;padding:0 ${mx}px`:'padding:16px 0 48px'}`;pages=1;page=0;const n=nextCh(1);if(n>=0)flow.append(el('button',{className:'nx',textContent:'次の章へ',onclick:()=>load(n,{})}));return}
+  if(scroll){clip.classList.add('s');clip.style.writingMode=wm;flow.style.cssText=`writing-mode:${wm};${vert?`height:100%;padding:0 ${mx}px`:'padding:16px 0 48px'}`;pages=1;page=0;const n=nextCh(1);if(n>=0)flow.append(el('button',{className:'nx',textContent:'次の章へ',onclick:()=>load(n,{})}));else if(nextOf())flow.append(el('button',{className:'nx',textContent:'次の巻へ',onclick:ended}));return}
   clip.style.clipPath=vert?'inset(0 -14px)':'inset(-6px 0)';
   flow.style.cssText=`writing-mode:${wm};width:${W}px;height:${H}px;column-width:${vert?H:cw}px;column-gap:${G}px;column-fill:auto`;
   pages=Math.max(1,Math.ceil(((vert?flow.scrollHeight:flow.scrollWidth)+G-2)/L.step));
@@ -780,12 +819,23 @@ async function load(i,t){
 }
 const nextCh=d=>{for(let i=ch+d;i>=0&&i<B.spine.length;i+=d)if(B.spine[i].linear)return i;return-1};
 function turn(d){
-  if(!B||busy)return;$('back').hidden=true;$('rb').classList.remove('peek');
+  if(!B||busy||$('ndlg').open)return;$('back').hidden=true;$('rb').classList.remove('peek');
   if(L.scroll){const v=sPos(),m=sMax();if(d>0?v<m-4:v>4){sTo(Math.max(0,Math.min(m,v+d*(L.vert?clip.clientWidth:clip.clientHeight)*.88)));return}}
   else if(page+d>=0&&page+d<pages){show(page+d);return after()}
-  const n=nextCh(d);if(n<0)return toast(d>0?'ここで本は終わりです。':'本の最初のページです。',2000);
+  const n=nextCh(d);if(n<0)return d>0?ended():toast('本の最初のページです。',2000);
   load(n,d>0?{}:{end:true});
 }
+/* 本の終わり。続き物なら次の巻をすすめる */
+const nextOf=()=>B.nx??=nextVol(M,[...mem.meta.values()].filter(m=>!m.wait))||0;
+async function openNext(n){if($('ndlg').open)$('ndlg').close();if(M.prog>=.9)M.done=true;closeBook();await openId(n.b.id)}
+function ended(){
+  M.done=true;saveNow();const n=nextOf();if(!n)return toast('ここで本は終わりです。',2000);
+  $('np').textContent=(n.gap>=2?'続きの巻があります。間の巻は、本だなに見当たりません。':'次の巻があります。')+(n.b.away?'「しまった本」に入っています。':'');
+  $('nb').replaceChildren(cover(n.b),el('strong',{textContent:n.b.title}));$('ngo').textContent=stOf(n.b)==='mid'?'次の巻の続きを読む':'次の巻を読む';
+  $('ngo').onclick=()=>openNext(n);$('nx').onclick=()=>$('ndlg').close();$('nhome').onclick=()=>{$('ndlg').close();closeBook()};
+  setTimeout(()=>{if(B&&!$('ndlg').open){$('ndlg').showModal();$('ngo').focus()}},60);
+}
+$('ndlg').onclose=()=>{if(B)$('stage').focus({preventScroll:true})};
 async function go(i,t={},remember=true){if(i<0)return;if(remember){stack=[pos];$('back').hidden=false,$('rb').classList.add('peek')}if(i===ch&&cur){place(t);after()}else await load(i,t)}
 $('back').onclick=()=>{const p=stack.pop();$('back').hidden=true;if(p)go(p.i,p,false)};
 const relayout=()=>{if(!B||!cur)return;const p=pos;applyStyle();layout();place(p);after(false);pos=p};
@@ -858,6 +908,7 @@ $('bToc').onclick=e=>panel('目次',p=>{
   if(B.notes.length)p.append(el('p',{textContent:B.notes.join(' ')}));
   let c=-1;B.toc.forEach((t,k)=>{if(t.i<0||t.i>ch)return;if(t.i===ch&&t.frag&&!L.fx){const q=sr.getElementById(t.frag)?.getClientRects()[0];if(q&&along(q)>(L.scroll?200:page))return}if(c<0||t.i>=B.toc[c].i)c=k});
   B.toc.forEach((t,k)=>{const b=el('button',{className:'li',textContent:t.label,disabled:t.i<0,style:`padding-inline-start:${4+t.d*18}px`,onclick:()=>{panel();go(t.i,{frag:t.frag})}});if(k===c)b.setAttribute('aria-current','true');p.append(el('div',{className:'row'},b))});
+  const n=nextOf();if(n)p.append(el('div',{className:'row'},el('button',{className:'li',id:'tnext',onclick:()=>{panel();openNext(n)}},'次の巻へ',el('small',{textContent:n.b.title}))));
   p.querySelector('[aria-current]')?.scrollIntoView({block:'center'});
 },e.currentTarget);
 const fillMarks=p=>{p.replaceChildren();if(!M.marks.length)return p.append(el('p',{textContent:'しおりはまだありません。読みながら上のしおりの形を押すと、そのページにはさめます。'}));
